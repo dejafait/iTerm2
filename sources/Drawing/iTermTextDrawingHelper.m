@@ -797,7 +797,14 @@ static CGFloat iTermTextDrawingHelperAlphaValueForDefaultBackgroundColor(BOOL ha
 - (NSColor *)unprocessedColorForBackgroundRun:(const iTermBackgroundColorRun *)run
                                enableBlending:(BOOL)enableBlending {
     if (_colorMap.monochromeTerminal) {
-        return [_colorMap monochromeColorForForeground:NO highlighted:run->selected || run->isMatch];
+        screen_char_t character = run->monochromeCharacter;
+        character.backgroundColor = run->bgColor;
+        character.bgGreen = run->bgGreen;
+        character.bgBlue = run->bgBlue;
+        character.backgroundColorMode = run->bgColorMode;
+        const BOOL light = [_colorMap monochromeLightTextForCharacter:character externalAttribute:nil reverseVideo:_reverseVideo];
+        const BOOL highlighted = run->selected || run->isMatch || (light != (_colorMap.monochromeTerminal == 2));
+        return [_colorMap monochromeColorForForeground:NO highlighted:highlighted];
     }
     NSColor *color;
     CGFloat alpha = _transparencyAlpha;

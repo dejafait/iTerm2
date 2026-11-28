@@ -95,6 +95,7 @@ typedef struct {
     BOOL selected;
     BOOL isMatch;
     BOOL image;
+    BOOL monochromeLightText;
 } iTermBackgroundColorKey;
 
 static vector_float4 VectorForColor(NSColor *colorInUnknownSpace, NSColorSpace *colorSpace) {
@@ -336,6 +337,7 @@ typedef struct {
                                 selected:(BOOL)selected
                                findMatch:(BOOL)findMatch {
     iTermBackgroundColorKey backgroundKey = {
+        .monochromeLightText = _configuration->_colorMap.monochromeTerminal && [_configuration->_colorMap monochromeLightTextForCharacter:c externalAttribute:nil reverseVideo:_configuration->_renderInputs.reverseVideo],
         .bgColor = c.backgroundColor,
         .bgGreen = c.bgGreen,
         .bgBlue = c.bgBlue,
@@ -1445,7 +1447,8 @@ int iTermGetMetalBackgroundColors(iTermMetalPerFrameState *self,
                                          id<iTermColorMapReading> colorMap,
                                          iTermExternalAttributeIndex * _Nullable eaIndex,
                                          iTermBidiDisplayInfo * _Nullable bidiInfo,
-                                         iTermLineAttribute lineAttribute) {
+                                         iTermLineAttribute lineAttribute,
+                                         BOOL reverseVideo) {
     iTermBackgroundColorKey lastBackgroundKey;
     vector_float4 lastUnprocessedBackgroundColor = simd_make_float4(0, 0, 0, 0);
     int rles = 0;
@@ -1487,6 +1490,7 @@ int iTermGetMetalBackgroundColors(iTermMetalPerFrameState *self,
 
         // Background colors
         iTermBackgroundColorKey backgroundKey = {
+            .monochromeLightText = colorMap.monochromeTerminal && [colorMap monochromeLightTextForCharacter:line[logicalX] externalAttribute:eaIndex[logicalX] reverseVideo:reverseVideo],
             .bgColor = line[logicalX].backgroundColor,
             .bgGreen = line[logicalX].bgGreen,
             .bgBlue = line[logicalX].bgBlue,
@@ -1519,7 +1523,8 @@ int iTermGetMetalBackgroundColors(iTermMetalPerFrameState *self,
             backgroundKey.bgColorMode == lastBackgroundKey.bgColorMode &&
             backgroundKey.selected == lastBackgroundKey.selected &&
             backgroundKey.isMatch == lastBackgroundKey.isMatch &&
-            backgroundKey.image == lastBackgroundKey.image) {
+            backgroundKey.image == lastBackgroundKey.image &&
+            backgroundKey.monochromeLightText == lastBackgroundKey.monochromeLightText) {
             // Extend RLE
             const int previousRLE = rles - 1;
             backgroundColor = backgroundRLE[previousRLE].color;
@@ -2042,7 +2047,8 @@ static int iTermEmitGlyphsAndSetAttributes(iTermMetalPerFrameState *self,
                                              _configuration->_colorMap,
                                              eaIndex,
                                              bidiInfo,
-                                             rowLineAttribute);
+                                             rowLineAttribute,
+                                             _configuration->_renderInputs.reverseVideo);
     *rleCount = rles;
 
     CTVector(CGFloat) positions;
@@ -2259,9 +2265,11 @@ static int iTermEmitGlyphsAndSetAttributes(iTermMetalPerFrameState *self,
 - (vector_float4)unprocessedColorForBackgroundColorKey:(iTermBackgroundColorKey *)colorKey
                                              isDefault:(BOOL *)isDefault {
     if (_configuration->_colorMap.monochromeTerminal) {
-        *isDefault = !colorKey->selected && !colorKey->isMatch;
+        *isDefault = !colorKey->selected && !colorKey->isMatch &&
+            colorKey->monochromeLightText == (_configuration->_colorMap.monochromeTerminal == 2);
         NSColor *color = [_configuration->_colorMap monochromeColorForForeground:NO
-                                                                      highlighted:colorKey->selected || colorKey->isMatch];
+                                                                      highlighted:colorKey->selected || colorKey->isMatch ||
+                    (colorKey->monochromeLightText != (_configuration->_colorMap.monochromeTerminal == 2))];
         return VectorForColor(color, _configuration->_colorSpace);
     }
     vector_float4 color = { 0, 0, 0, 0 };
@@ -2696,7 +2704,8 @@ static int iTermEmitGlyphsAndSetAttributes(iTermMetalPerFrameState *self,
     vector_float4 rawColor = { 0, 0, 0, 0 };
     iTermColorMap *colorMap = _configuration->_colorMap;
     if (colorMap.monochromeTerminal) {
-        NSColor *color = [colorMap monochromeColorForForeground:YES highlighted:selected || findMatch];
+        const BOOL light = [colorMap monochromeLightTextForCharacter:*c externalAttribute:ea reverseVideo:_configuration->_renderInputs.reverseVideo];
+        NSColor *color = [colorMap monochromeColorForForeground:YES highlighted:selected || findMatch || (light != (colorMap.monochromeTerminal == 2))];
         return VectorForColor(color, _configuration->_colorSpace);
     }
     const BOOL needsProcessing = (colorMap.minimumContrast > 0.001 ||
@@ -2923,6 +2932,7 @@ static int iTermEmitGlyphsAndSetAttributes(iTermMetalPerFrameState *self,
 - (NSColor *)unprocessedColorForBackgroundRun:(const iTermBackgroundColorRun *)run
                                enableBlending:(BOOL)enableBlending {
     iTermBackgroundColorKey backgroundKey = {
+        .monochromeLightText = [_configuration->_colorMap monochromeLightTextForCharacter:run->monochromeCharacter externalAttribute:nil reverseVideo:_configuration->_renderInputs.reverseVideo],
         .bgColor = run->bgColor,
         .bgGreen = run->bgGreen,
         .bgBlue = run->bgBlue,
