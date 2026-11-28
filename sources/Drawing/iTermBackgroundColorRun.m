@@ -7,6 +7,7 @@
 //
 
 #import "iTermBackgroundColorRun.h"
+#import "iTermAdvancedSettingsModel.h"
 #import "iTerm2SharedARC-Swift.h"
 
 static void iTermMakeBackgroundColorRun(iTermBackgroundColorRun *run,
@@ -16,7 +17,20 @@ static void iTermMakeBackgroundColorRun(iTermBackgroundColorRun *run,
                                         NSData *matches,
                                         int width,
                                         id<iTermExternalAttributeIndexReading> eaIndex,
-                                        BOOL darkMode) {
+                                        BOOL darkMode,
+                                        BOOL monochrome) {
+    run->dependsOnForeground = monochrome;
+    run->monochromeCharacter = theLine[coord.x];
+    if (monochrome && theLine[coord.x].foregroundColorMode == ColorModeExternal) {
+        iTermExternalAttribute *ea = [eaIndex objectAtIndexedSubscript:coord.x];
+        if (ea.dualModeForeground.valid) {
+            const VT100TerminalColorValue v = darkMode ? ea.dualModeForeground.dark : ea.dualModeForeground.light;
+            run->monochromeCharacter.foregroundColor = v.red;
+            run->monochromeCharacter.fgGreen = v.green;
+            run->monochromeCharacter.fgBlue = v.blue;
+            run->monochromeCharacter.foregroundColorMode = v.mode;
+        }
+    }
     if (ScreenCharIsDWC_SKIP(theLine[coord.x])) {
         run->selected = NO;
     } else {
@@ -106,6 +120,7 @@ static NSRange NSMakeRangeFromEndpointsInclusive(NSUInteger start, NSUInteger in
                                 bidi:(iTermBidiDisplayInfo *)bidi
                              eaIndex:(id<iTermExternalAttributeIndexReading>)eaIndex
                             darkMode:(BOOL)darkMode {
+    const BOOL monochrome = [iTermAdvancedSettingsModel monochromeTerminal] != 0;
     NSMutableArray *runs = [NSMutableArray array];
     iTermBackgroundColorRun previous;
     iTermBackgroundColorRun current;
@@ -142,7 +157,8 @@ static NSRange NSMakeRangeFromEndpointsInclusive(NSUInteger start, NSUInteger in
                                     matches,
                                     width,
                                     eaIndex,
-                                    darkMode);
+                                    darkMode,
+                                    monochrome);
         if (theLine[x].blink) {
             *anyBlinkPtr = YES;
         }
@@ -209,6 +225,7 @@ static NSRange NSMakeRangeFromEndpointsInclusive(NSUInteger start, NSUInteger in
                                 nil,
                                 width,
                                 nil,
+                                NO,
                                 NO);
     run.modelRange = NSMakeRange(0, width);
     run.visualRange = NSMakeRange(0, width);
@@ -268,7 +285,7 @@ static NSRange NSMakeRangeFromEndpointsInclusive(NSUInteger start, NSUInteger in
 }
 
 - (BOOL)isDefault {
-    return _value.bgColorMode == ColorModeAlternate && _value.bgColor == ALTSEM_DEFAULT;
+    return !_value.dependsOnForeground && _value.bgColorMode == ColorModeAlternate && _value.bgColor == ALTSEM_DEFAULT;
 }
 
 - (NSString *)description {

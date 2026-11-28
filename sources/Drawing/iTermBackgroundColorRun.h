@@ -29,12 +29,19 @@ typedef struct {
     // where we only use unprocessed colors, track this so we don't merge background runs when faint
     // text is present.
     BOOL beneathFaintText;
+    BOOL dependsOnForeground;
+    screen_char_t monochromeCharacter;
 } iTermBackgroundColorRun;
 
 // NOTE: This does not compare the ranges.
 NS_INLINE BOOL iTermBackgroundColorRunsEqual(const iTermBackgroundColorRun *a,
                                              const iTermBackgroundColorRun *b) {
-    return (a->bgColor == b->bgColor &&
+    const screen_char_t x = a->monochromeCharacter;
+    const screen_char_t y = b->monochromeCharacter;
+    const BOOL sameForeground = !a->dependsOnForeground ||
+        (x.foregroundColor == y.foregroundColor && x.fgGreen == y.fgGreen &&
+         x.fgBlue == y.fgBlue && x.foregroundColorMode == y.foregroundColorMode);
+    return (sameForeground && a->dependsOnForeground == b->dependsOnForeground && a->bgColor == b->bgColor &&
             a->bgGreen == b->bgGreen &&
             a->bgBlue == b->bgBlue &&
             a->bgColorMode == b->bgColorMode &&

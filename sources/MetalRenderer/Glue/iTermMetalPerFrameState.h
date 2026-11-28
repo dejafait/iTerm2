@@ -72,6 +72,7 @@ int iTermGetMetalBackgroundColors(iTermMetalPerFrameState *self,
                                   id<iTermColorMapReading> colorMap,
                                   iTermExternalAttributeIndex *_Nullable eaIndex,
                                   iTermBidiDisplayInfo *_Nullable bidiInfo,
-                                  iTermLineAttribute lineAttribute);
+                                  iTermLineAttribute lineAttribute,
+                                  BOOL reverseVideo);
 
 NS_ASSUME_NONNULL_END
