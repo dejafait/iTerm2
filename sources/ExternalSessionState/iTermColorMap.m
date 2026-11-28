@@ -192,6 +192,52 @@ const int kColorMapAnsiBrightModifier = 8;
     }];
 }
 
+static double iTermMonochromeLinearComponent(double value) {
+    return value <= 0.04045 ? value / 12.92 : pow((value + 0.055) / 1.055, 2.4);
+}
+
+static double iTermMonochromeLuminance(NSColor *color) {
+    NSColor *rgb = [color colorUsingColorSpace:[NSColorSpace sRGBColorSpace]];
+    return 0.2126 * iTermMonochromeLinearComponent(rgb.redComponent) +
+           0.7152 * iTermMonochromeLinearComponent(rgb.greenComponent) +
+           0.0722 * iTermMonochromeLinearComponent(rgb.blueComponent);
+}
+
+- (NSColor *)originalColorForCharacter:(screen_char_t)c
+                   externalAttribute:(iTermExternalAttribute *)ea
+                          background:(BOOL)background
+                        reverseVideo:(BOOL)reverseVideo {
+    VT100TerminalColorValue value = { .red = background ? c.backgroundColor : c.foregroundColor,
+                                     .green = background ? c.bgGreen : c.fgGreen,
+                                     .blue = background ? c.bgBlue : c.fgBlue,
+                                     .mode = background ? c.backgroundColorMode : c.foregroundColorMode };
+    if (value.mode == ColorModeExternal) {
+        const iTermDualModeColor dual = background ? ea.dualModeBackground : ea.dualModeForeground;
+        if (dual.valid) { value = [self resolvedDualModeColor:dual]; }
+    }
+    BOOL role = background;
+    if (reverseVideo && value.mode == ColorModeAlternate &&
+        (value.red == ALTSEM_DEFAULT || value.red == ALTSEM_REVERSED_DEFAULT)) {
+        role = !role;
+    }
+    const iTermColorMapKey key = [self originalKeyForColor:value.red green:value.green blue:value.blue
+                                               colorMode:value.mode bold:NO isBackground:role
+                                      useCustomBoldColor:NO brightenBold:NO];
+    return [self originalColorForKey:key] ?: [self originalColorForKey:background ? kColorMapBackground : kColorMapForeground];
+}
+
+- (BOOL)monochromeLightTextForCharacter:(screen_char_t)character
+                    externalAttribute:(iTermExternalAttribute *)attribute
+                         reverseVideo:(BOOL)reverseVideo {
+    NSColor *foreground = [self originalColorForCharacter:character externalAttribute:attribute
+                                              background:NO reverseVideo:reverseVideo];
+    NSColor *background = [self originalColorForCharacter:character externalAttribute:attribute
+                                              background:YES reverseVideo:reverseVideo];
+    const double difference = iTermMonochromeLuminance(foreground) - iTermMonochromeLuminance(background);
+    // Equal colors are unreadable in the source: use the preferred polarity.
+    return fabs(difference) < 1e-9 ? _monochromeTerminal == 2 : difference > 0;
+}
+
 - (NSColor *)monochromeColorForForeground:(BOOL)foreground highlighted:(BOOL)highlighted {
     const BOOL white = (foreground != highlighted) == (_monochromeTerminal == 2);
     static NSColor *blackColor;
@@ -212,6 +258,10 @@ const int kColorMapAnsiBrightModifier = 8;
     if (_monochromeTerminal && (theKey == kColorMapMatch || theKey == kColorMapIMECursor)) {
         return [self monochromeColorForForeground:YES highlighted:NO];
     }
+    return [self originalColorForKey:theKey];
+}
+
+- (NSColor *)originalColorForKey:(iTermColorMapKey)theKey {
     if (theKey == kColorMapInvalid) {
         return [NSColor redColor];
     } else if (theKey >= kColorMap24bitBase && theKey < kExtendedColorsBase) {
@@ -810,6 +860,18 @@ const int kColorMapAnsiBrightModifier = 8;
         }
         return isBackground ? kColorMapBackground : kColorMapForeground;
     }
+    return [self originalKeyForColor:color green:green blue:blue colorMode:mode bold:isBold
+                         isBackground:isBackground useCustomBoldColor:useCustomBoldColor brightenBold:brightenBold];
+}
+
+- (iTermColorMapKey)originalKeyForColor:(int)color
+                          green:(int)green
+                           blue:(int)blue
+                      colorMode:(ColorMode)mode
+                           bold:(BOOL)isBold
+                   isBackground:(BOOL)isBackground
+             useCustomBoldColor:(BOOL)useCustomBoldColor
+                   brightenBold:(BOOL)brightenBold {
     BOOL isBackgroundForDefault = isBackground;
     switch (mode) {
         case ColorModeAlternate:
