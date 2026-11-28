@@ -692,6 +692,11 @@ andEditComponentWithIdentifier:(NSString *)identifier
     }];
 }
 
+- (void)viewDidLayout {
+    [super viewDidLayout];
+    [self layoutForPortraitWindow];
+}
+
 - (void)layoutForPortraitWindow {
     NSView *container = _tabViewWrapperView.superview;
     if (!container) { return; }
