@@ -73,6 +73,16 @@ final class ProfileColorsReloadTests: XCTestCase {
         XCTAssertEqual(a.blueComponent, e.blueComponent, accuracy: 0.01, message, file: file, line: line)
     }
 
+    func testCreatingSessionWithUnregisteredTitleProvider() {
+        var profile = session.profile!
+        profile[KEY_TITLE_COMPONENTS] = 1 << 4  // iTermTitleComponentsCustom
+        profile[KEY_TITLE_FUNC] = [["value": "Unavailable test provider"],
+                                  ["value": "test.unregistered.title"]]
+        let added = fixture.addTab(profile: profile)
+        XCTAssertNotNil(added.textViewBadgeColor())
+        XCTAssertEqual(fixture.terminal.numberOfTabs(), 2)
+    }
+
     func testCursorColorEscapeSequenceTakesColorsOnlyPath() {
         session.modeHandler.mode = .copy
 
