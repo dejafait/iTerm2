@@ -7,6 +7,7 @@
 
 
 import Cocoa
+import BetterFontPicker
 
 extension NSView {
     // closure returns whether it should recurse down a subview.
@@ -66,9 +67,11 @@ private final class PortraitFormNode {
     let translates: Bool
     let constraints: [NSLayoutConstraint]
     let children: [PortraitFormNode]
+    let usesOwnLayout: Bool
     private let textAlignment: NSTextAlignment?
     private let wraps: Bool?
     private let singleLine: Bool?
+    private let scrollStyle: (vertical: Bool, horizontal: Bool)?
 
     init(_ view: NSView) {
         self.view = view
@@ -76,6 +79,9 @@ private final class PortraitFormNode {
         mask = view.autoresizingMask
         translates = view.translatesAutoresizingMaskIntoConstraints
         constraints = view.constraints
+        // These components lay out their own internal controls when resized.
+        let managed = view is FontPickerCompositeView || view.nextResponder is iTermWorkgroupsEditingViewController
+        usesOwnLayout = managed
         if let text = view as? NSTextField {
             textAlignment = text.alignment
             wraps = text.cell?.wraps
@@ -83,9 +89,17 @@ private final class PortraitFormNode {
         } else {
             textAlignment = nil; wraps = nil; singleLine = nil
         }
+        if let scroll = view as? NSScrollView {
+            scrollStyle = (scroll.hasVerticalScroller, scroll.hasHorizontalScroller)
+        } else {
+            scrollStyle = nil
+        }
         if let box = view as? NSBox, let content = box.contentView {
             children = [PortraitFormNode(content)]
-        } else if view is NSControl || view is NSScrollView || view is NSTabView {
+        } else if let scroll = view as? NSScrollView, let document = scroll.documentView,
+                  !(document is NSTableView), !(document is NSTextView), !(document is NSCollectionView) {
+            children = [PortraitFormNode(document)]
+        } else if view is NSControl || view is NSScrollView || view is NSTabView || managed {
             children = []
         } else {
             children = view.subviews.map(PortraitFormNode.init)
@@ -103,6 +117,10 @@ private final class PortraitFormNode {
             if let singleLine { text.cell?.usesSingleLineMode = singleLine }
         }
         children.forEach { $0.restore() }
+        if let scroll = view as? NSScrollView, let scrollStyle {
+            scroll.hasVerticalScroller = scrollStyle.vertical
+            scroll.hasHorizontalScroller = scrollStyle.horizontal
+        }
         NSLayoutConstraint.activate(constraints)
     }
 
@@ -111,6 +129,18 @@ private final class PortraitFormNode {
         NSLayoutConstraint.deactivate(view.constraints)
         view.translatesAutoresizingMaskIntoConstraints = true
         view.autoresizingMask = []
+        if let scroll = view as? NSScrollView, let child = children.first {
+            // Upstream wraps tall profile forms in a generic scroll view. Reflow
+            // its document too, using the outer portrait host as the sole form
+            // scroller. Tables, editors and collections remain native scrollers.
+            scroll.hasVerticalScroller = false
+            scroll.hasHorizontalScroller = false
+            let height = child.reflow(width: available)
+            scroll.setFrameSize(NSSize(width: available, height: height))
+            child.view.setFrameOrigin(.zero)
+            scroll.tile()
+            return height
+        }
         if let box = view as? NSBox, let child = children.first {
             let height = child.reflow(width: max(80, available - 24)) + 36
             view.setFrameSize(NSSize(width: available, height: height))
@@ -119,7 +149,7 @@ private final class PortraitFormNode {
             return height
         }
         if children.isEmpty {
-            let width = min(original.width, available)
+            let width = usesOwnLayout ? available : min(original.width, available)
             var height = original.height
             if let text = view as? NSTextField, !text.isEditable {
                 text.alignment = .left
@@ -132,6 +162,10 @@ private final class PortraitFormNode {
                     attributes: [.font: font]).height) + 4)
             }
             view.setFrameSize(NSSize(width: width, height: height))
+            if usesOwnLayout {
+                view.needsLayout = true
+                view.layoutSubtreeIfNeeded()
+            }
             if let scroll = view as? NSScrollView {
                 scroll.hasHorizontalScroller = false
                 if let table = scroll.documentView as? NSTableView {
@@ -139,6 +173,17 @@ private final class PortraitFormNode {
                     table.sizeLastColumnToFit()
                 }
             }
+            return height
+        }
+
+        if children.count == 1, let child = children.first,
+           !child.children.isEmpty, !(child.view is NSBox) {
+            // Transparent wrappers around a form do not each need another inset.
+            // Repeated padding otherwise leaves too little width for native
+            // composite controls such as the font picker at 640 points.
+            let height = child.reflow(width: available)
+            view.setFrameSize(NSSize(width: available, height: height))
+            child.view.setFrameOrigin(.zero)
             return height
         }
 
@@ -156,7 +201,7 @@ private final class PortraitFormNode {
         var previousTop: CGFloat?
         for child in ordered {
             let rowTop = top(child)
-            let desiredWidth = min(max(20, child.original.width), available - 24)
+            let desiredWidth = child.usesOwnLayout ? available - 24 : min(max(20, child.original.width), available - 24)
             if let previousTop, abs(rowTop - previousTop) > 6 || x + desiredWidth > available - 12 {
                 y += rowHeight + 10
                 x = 12
@@ -195,9 +240,16 @@ private final class PortraitFormNode {
         hasHorizontalScroller = false
         autohidesScrollers = true
         autoresizingMask = [.width, .height]
+        content.setFrameOrigin(.zero)
         documentView = content
         content.postsFrameChangedNotifications = true
-        frameObserver = NotificationCenter.default.addObserver(forName: NSView.frameDidChangeNotification, object: content, queue: .main) { [weak self] _ in self?.needsLayout = true }
+        frameObserver = NotificationCenter.default.addObserver(forName: NSView.frameDidChangeNotification, object: content, queue: .main) { [weak self] _ in
+            guard let self, !self.layingOut else { return }
+            // Selecting an upstream tab can reset the document to its nib size
+            // without resizing the host. Reapply the form in that case too.
+            self.previousWidth = -1
+            self.needsLayout = true
+        }
     }
     deinit { if let frameObserver { NotificationCenter.default.removeObserver(frameObserver) } }
     required init?(coder: NSCoder) { return nil }
@@ -222,23 +274,54 @@ private final class PortraitFormNode {
             let width = max(100, content.bounds.width - x - 10)
             if frame.width > width { setFrameSize(NSSize(width: width, height: frame.height)) }
         }
+        tile()
         let width = max(100, contentSize.width)
         guard narrow != portrait || abs(width - previousWidth) > 0.5 || abs(contentSize.height - previousHeight) > 0.5 || (narrow && abs(originalView.frame.width - width) > 0.5) else { return }
         previousWidth = width
         previousHeight = contentSize.height
         portrait = narrow
         if narrow {
-            let height = form.reflow(width: width)
-            if height < contentSize.height {
-                let extra = contentSize.height - height
-                originalView.setFrameSize(NSSize(width: width, height: contentSize.height))
-                if !originalView.isFlipped {
-                    for child in originalView.subviews { child.frame.origin.y += extra }
-                }
-            }
+            form.reflow(width: width)
         } else {
             form.restore()
+            // Unselected upstream tab containers can be shorter than their form
+            // when captured. Keep the complete desktop form in the document.
+            var extent = originalView.bounds
+            func includeControls(_ view: NSView) {
+                guard !view.isHidden else { return }
+                if view is NSControl || view is NSScrollView || view is NSTabView {
+                    extent = extent.union(view.convert(view.bounds, to: originalView))
+                } else {
+                    view.subviews.forEach(includeControls)
+                }
+            }
+            originalView.subviews.forEach(includeControls)
+            if extent != originalView.bounds {
+                let resizes = originalView.autoresizesSubviews
+                originalView.autoresizesSubviews = false
+                originalView.setFrameSize(extent.size)
+                for child in originalView.subviews {
+                    child.frame.origin.x -= extent.minX
+                    child.frame.origin.y -= extent.minY
+                }
+                originalView.autoresizesSubviews = resizes
+            }
         }
+        // Keep fixed desktop forms at the top too when the user makes the
+        // window taller. Preserve their geometry relative to that top edge.
+        if originalView.frame.height < contentSize.height {
+            let extra = contentSize.height - originalView.frame.height
+            let resizes = originalView.autoresizesSubviews
+            originalView.autoresizesSubviews = false
+            originalView.frame.size.height = contentSize.height
+            if !originalView.isFlipped {
+                for child in originalView.subviews { child.frame.origin.y += extra }
+            }
+            originalView.autoresizesSubviews = resizes
+        }
+        // Tab item origins are relative to NSTabView. A scroll document must
+        // start at zero, including after restoring desktop geometry.
+        originalView.setFrameOrigin(.zero)
         let y = originalView.isFlipped ? 0 : max(0, originalView.frame.height - contentSize.height)
         contentView.scroll(to: NSPoint(x: 0, y: y))
         reflectScrolledClipView(contentView)
@@ -250,8 +333,11 @@ private final class PortraitFormNode {
     private weak var tabs: NSTabView?
     private var observer: NSObjectProtocol?
     private var sheetObserver: NSObjectProtocol?
+    private var containerObservers: [NSObjectProtocol] = []
+    private var updating = false
     private var originalToolbarMode: NSToolbar.DisplayMode = .iconAndLabel
     private var tabGeometry: [(NSTabView, NSRect, CGFloat)] = []
+    private var containerGeometry: [(NSView, NSRect, NSSize)] = []
     @objc var layoutHandler: (() -> Void)?
 
     @objc init(window: NSWindow, tabView: NSTabView) {
@@ -259,14 +345,30 @@ private final class PortraitFormNode {
         tabs = tabView
         super.init()
         originalToolbarMode = window.toolbar?.displayMode ?? .iconAndLabel
+        func collectContainers(_ page: NSView) {
+            guard page.subviews.count == 1, let child = page.subviews.first,
+                  Self.containsTabView(child) else { return }
+            containerGeometry.append((child, child.frame, page.bounds.size))
+            if !(child is NSTabView) { collectContainers(child) }
+        }
         func collect(_ view: NSView) {
             if let tabs = view as? NSTabView {
                 tabGeometry.append((tabs, tabs.frame, tabs.superview?.bounds.width ?? tabs.frame.width))
-                for item in tabs.tabViewItems { if let child = item.view { collect(child) } }
+                for item in tabs.tabViewItems {
+                    if let child = item.view { collectContainers(child); collect(child) }
+                }
             } else { view.subviews.forEach(collect) }
         }
         collect(tabView)
         Self.install(in: tabView)
+        var observed: Set<ObjectIdentifier> = []
+        for (view, _, _) in containerGeometry {
+            guard let parent = view.superview, observed.insert(ObjectIdentifier(parent)).inserted else { continue }
+            parent.postsFrameChangedNotifications = true
+            containerObservers.append(NotificationCenter.default.addObserver(
+                forName: NSView.frameDidChangeNotification, object: parent, queue: .main
+            ) { [weak self] _ in self?.update() })
+        }
         window.styleMask.insert(.resizable)
         window.minSize = NSSize(width: 640, height: 420)
         if let screen = window.screen, screen.visibleFrame.width <= 1000 {
@@ -294,6 +396,7 @@ private final class PortraitFormNode {
     deinit {
         if let observer { NotificationCenter.default.removeObserver(observer) }
         if let sheetObserver { NotificationCenter.default.removeObserver(sheetObserver) }
+        containerObservers.forEach { NotificationCenter.default.removeObserver($0) }
     }
 
     @objc static func adaptSheet(_ sheet: NSWindow, parent: NSWindow) {
@@ -311,9 +414,25 @@ private final class PortraitFormNode {
     }
 
     @objc func update() {
-        guard let window else { return }
+        guard let window, !updating else { return }
+        updating = true
+        defer { updating = false }
         window.toolbar?.displayMode = window.frame.width <= 900 ? .iconOnly : originalToolbarMode
         if let content = window.contentView {
+            // Nested tab pages such as General > AI use fixed-size, transparent
+            // wrapper views in the upstream nib. Let that single-child chain
+            // use the available portrait height instead of scrolling in half
+            // of an otherwise empty window.
+            for (view, original, parentSize) in containerGeometry {
+                guard let parent = view.superview else { continue }
+                let left = max(0, original.minX)
+                let right = max(0, parentSize.width - original.maxX)
+                let bottom = max(0, original.minY)
+                let top = max(0, parentSize.height - original.maxY)
+                view.frame = NSRect(x: left, y: bottom,
+                    width: max(100, parent.bounds.width - left - right),
+                    height: max(100, parent.bounds.height - top - bottom))
+            }
             for (tabs, original, parentWidth) in tabGeometry {
                 if window.frame.width <= 900, tabs.window === window {
                     let x = tabs.convert(tabs.bounds, to: content).minX
@@ -342,7 +461,11 @@ private final class PortraitFormNode {
                     return true
                 }
             } else {
-                item.view = iTermPortraitSettingsHost(content: view)
+                let host = iTermPortraitSettingsHost(content: view)
+                item.view = host
+                // NSTabViewItem removes its previous view after replacing it.
+                // Reattach it after that removal, including the selected page.
+                host.documentView = view
             }
         }
     }
