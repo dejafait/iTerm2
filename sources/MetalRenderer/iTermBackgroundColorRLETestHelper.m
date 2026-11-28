@@ -37,6 +37,7 @@
 - (BOOL)darkBackground { return NO; }
 - (BOOL)backgroundIsDark { return NO; }
 - (NSInteger)monochromeTerminal { return 0; }
+- (BOOL)monochromeLightTextForCharacter:(screen_char_t)c externalAttribute:(iTermExternalAttribute *)ea reverseVideo:(BOOL)reverse { return NO; }
 - (NSColor *)monochromeColorForForeground:(BOOL)foreground highlighted:(BOOL)highlighted { return nil; }
 - (CGFloat)minimumContrast { return 0; }
 - (CGFloat)dimmingAmount { return 0; }
@@ -133,7 +134,7 @@
         (id<iTermColorMapReading>)mockColorMap,
         nil,
         (iTermBidiDisplayInfo *)mockBidi,
-        lineAttribute);
+        lineAttribute, NO);
 
     int n = MIN(count, maxResults);
     for (int i = 0; i < n; i++) {

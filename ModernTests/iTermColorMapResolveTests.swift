@@ -100,6 +100,37 @@ final class MonochromeTerminalTests: XCTestCase {
         XCTAssertEqual(color.alphaComponent, 1, accuracy: 0.0001, file: file, line: line)
     }
 
+    func testLuminanceOrderingAndInvertedDefaultColors() {
+        let map = iTermColorMap()
+        map.setColor(.black, forKey: Int32(kColorMapForeground))
+        map.setColor(.white, forKey: Int32(kColorMapBackground))
+        map.monochromeTerminal = 1
+        var cell = screen_char_t()
+        cell.foregroundColorMode = ColorModeAlternate.rawValue
+        cell.backgroundColorMode = ColorModeAlternate.rawValue
+        cell.foregroundColor = UInt32(ALTSEM_DEFAULT)
+        cell.backgroundColor = UInt32(ALTSEM_DEFAULT)
+        XCTAssertFalse(map.monochromeLightText(forCharacter: cell, externalAttribute: nil, reverseVideo: false))
+        XCTAssertTrue(map.monochromeLightText(forCharacter: cell, externalAttribute: nil, reverseVideo: true))
+        cell.foregroundColor = UInt32(ALTSEM_REVERSED_DEFAULT)
+        cell.backgroundColor = UInt32(ALTSEM_REVERSED_DEFAULT)
+        XCTAssertTrue(map.monochromeLightText(forCharacter: cell, externalAttribute: nil, reverseVideo: false))
+        // Green has higher luminance than blue, despite equal RGB sums.
+        cell.foregroundColorMode = ColorMode24bit.rawValue
+        cell.backgroundColorMode = ColorMode24bit.rawValue
+        cell.foregroundColor = 0; cell.fgGreen = 255; cell.fgBlue = 0
+        cell.backgroundColor = 0; cell.bgGreen = 0; cell.bgBlue = 255
+        XCTAssertTrue(map.monochromeLightText(forCharacter: cell, externalAttribute: nil, reverseVideo: false))
+        cell.fgGreen = 0; cell.fgBlue = 255
+        cell.bgGreen = 255; cell.bgBlue = 0
+        XCTAssertFalse(map.monochromeLightText(forCharacter: cell, externalAttribute: nil, reverseVideo: false))
+        // Equal colors fall back to the user's preferred base polarity.
+        cell.bgGreen = 0; cell.bgBlue = 255
+        XCTAssertFalse(map.monochromeLightText(forCharacter: cell, externalAttribute: nil, reverseVideo: false))
+        map.monochromeTerminal = 2
+        XCTAssertTrue(map.monochromeLightText(forCharacter: cell, externalAttribute: nil, reverseVideo: false))
+    }
+
     func testAllANSIAndTruecolorTextIgnoreFaintAndDimming() {
         let map = iTermColorMap()
         map.monochromeTerminal = 1
