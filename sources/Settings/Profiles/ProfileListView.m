@@ -1072,6 +1072,14 @@ const CGFloat kDefaultTagsWidth = 80;
                                        frame.size.width,
                                        frame.size.height - kSearchWidgetHeight - margin_);
     splitView_.frame = splitViewFrame;
+    // This split view disables automatic subview resizing. Keep both columns
+    // inside its new height when portrait Settings shortens the profile list.
+    for (NSView *column in splitView_.subviews) {
+        NSRect columnFrame = column.frame;
+        columnFrame.origin.y = 0;
+        columnFrame.size.height = NSHeight(splitView_.bounds);
+        column.frame = columnFrame;
+    }
 
     if (tableView_.delegate && frame.size.width != oldBoundsSize.width) {
         NSMutableIndexSet *rowsWithHeightChange = [NSMutableIndexSet indexSet];
