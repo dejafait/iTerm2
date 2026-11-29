@@ -15499,18 +15499,10 @@ typedef NS_ENUM(NSUInteger, PTYSessionTmuxReport) {
 }
 
 - (NSColor *)textViewBadgeColor {
-    // Cached by loadColorsFromProfile: rather than read from _profile here. Reading the live
-    // profile at draw time would hide this dependency from the colors reload scope and from the
-    // debug linter that checks it. See ProfileReloadScope.swift.
-    //
-    // The cache is empty only before the first colors load, and the badge can be laid out during
-    // session setup before then. Reading the live profile here is fine in that window: no reload
-    // has run yet, so the linter is not watching, and the colors load that seeds the cache is the
-    // first thing a reload does.
-    if (_badgeColor) {
-        return _badgeColor;
-    }
-    return [iTermProfilePreferences colorForKey:KEY_BADGE_COLOR dark:_screen.colorMap.darkMode profile:_profile];
+    // Title evaluation can lay out a badge while the first profile reload is still joining
+    // the screen threads. The color cache has not been seeded then. Return nil until the
+    // colors section loads it; consulting the live profile here violates reload isolation.
+    return _badgeColor;
 }
 
 // Returns a dictionary with only string values by converting non-strings.

@@ -7,6 +7,7 @@ The goal is to add practical accessibility and usability improvements, particula
 ## Features
 
 - [Multi-row bottom tabs](docs/fork-features/multirow-tab-bar.md)
+- [Configurable palette-style tabs](docs/fork-features/palette-tab-style.md)
 
 ## Feature branches and pull requests
 
