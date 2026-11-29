@@ -8,7 +8,7 @@ A single row becomes difficult to navigate when many terminals share a narrow po
 
 ## Behavior and setup
 
-There is currently **one custom native feature**: a bottom tab bar that wraps onto multiple rows. It makes large collections of tabs easier to read when horizontal space is limited.
+The first custom native feature is a bottom tab bar that wraps onto multiple rows. It makes large collections of tabs easier to read when horizontal space is limited.
 
 - Rows occupy their own space below the terminal instead of covering its contents.
 - Choose automatic sizing based on minimum tab width, or a fixed number of tabs per row, such as six.
