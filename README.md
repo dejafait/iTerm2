@@ -8,6 +8,7 @@ The goal is to add practical accessibility and usability improvements, particula
 
 - [Multi-row bottom tabs](docs/fork-features/multirow-tab-bar.md)
 - [Configurable palette-style tabs](docs/fork-features/palette-tab-style.md)
+- [Synchronized bars on opposite sides](docs/fork-features/top-and-bottom-tab-bars.md)
 
 ## Feature branches and pull requests
 
