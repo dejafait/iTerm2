@@ -10,6 +10,7 @@ The goal is to add practical accessibility and usability improvements, particula
 - [Configurable palette-style tabs](docs/fork-features/palette-tab-style.md)
 - [Synchronized bars on opposite sides](docs/fork-features/top-and-bottom-tab-bars.md)
 - [Portrait-friendly Settings](docs/fork-features/portrait-settings.md)
+- [Live monochrome terminal rendering](docs/fork-features/monochrome-terminal.md)
 
 ## Feature branches and pull requests
 

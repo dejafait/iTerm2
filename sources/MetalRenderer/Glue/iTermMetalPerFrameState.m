@@ -95,6 +95,7 @@ typedef struct {
     BOOL selected;
     BOOL isMatch;
     BOOL image;
+    BOOL monochromeLightText;
 } iTermBackgroundColorKey;
 
 static vector_float4 VectorForColor(NSColor *colorInUnknownSpace, NSColorSpace *colorSpace) {
@@ -336,6 +337,7 @@ typedef struct {
                                 selected:(BOOL)selected
                                findMatch:(BOOL)findMatch {
     iTermBackgroundColorKey backgroundKey = {
+        .monochromeLightText = _configuration->_colorMap.monochromeTerminal && [_configuration->_colorMap monochromeLightTextForCharacter:c externalAttribute:nil reverseVideo:_configuration->_renderInputs.reverseVideo],
         .bgColor = c.backgroundColor,
         .bgGreen = c.bgGreen,
         .bgBlue = c.bgBlue,
@@ -362,7 +364,7 @@ typedef struct {
     // background are all known, so the cursor renderer and the bold path agree.
     // Uses the default background (like the legacy renderer) as the dark test.
     _cursorInfo.useHDRWhite = [iTermCursor shouldUseHDRCursorOnBackground:[drawingHelper defaultBackgroundColor]
-                                                          profileEnabled:drawingHelper.hdrCursorEnabled
+                                                          profileEnabled:drawingHelper.hdrCursorEnabled && !_configuration->_colorMap.monochromeTerminal
                                                        potentialHeadroom:potentialEDR];
     _cursorInfo.hdrBrightness = drawingHelper.hdrCursorBrightness;
     _cursorInfo.password = drawingHelper.passwordInput;
@@ -465,7 +467,7 @@ typedef struct {
                 // smart-picked background that is never drawn (e.g. light-on-white
                 // and illegible). The legacy path does the same via
                 // smart:(_useSmartCursorColor && !hdrCursor).
-                if (drawingHelper.useSmartCursorColor && !_cursorInfo.useHDRWhite) {
+                if (drawingHelper.useSmartCursorColor && !_cursorInfo.useHDRWhite && !_configuration->_colorMap.monochromeTerminal) {
                     smartCursorColor = [[iTermSmartCursorColor alloc] init];
                     smartCursorColor.delegate = self;
                 }
@@ -491,7 +493,7 @@ typedef struct {
                                                              components[1],
                                                              components[2],
                                                              components[3]);
-                } else if (drawingHelper.useSmartCursorColor && _cursorInfo.useHDRWhite) {
+                } else if (drawingHelper.useSmartCursorColor && _cursorInfo.useHDRWhite && !_configuration->_colorMap.monochromeTerminal) {
                     // Smart cursor color is suppressed for the HDR cursor, which
                     // is forced to a full-white block (we are focused here, so
                     // hdrCursorForcesWhiteForType:focused: holds). Black gives the
@@ -518,7 +520,7 @@ typedef struct {
 }
 
 - (void)loadBackgroundImageWithGlue:(id<iTermMetalPerFrameStateDelegate>)glue {
-    _backgroundImage = [glue backgroundImage];
+    _backgroundImage = _configuration->_colorMap.monochromeTerminal ? nil : [glue backgroundImage];
 }
 
 // Replace screen contents with input method editor.
@@ -890,6 +892,9 @@ ambiguousIsDoubleWidth:(BOOL)ambiguousIsDoubleWidth
 }
 
 - (vector_float4)processedDefaultBackgroundColor {
+    if (_configuration->_colorMap.monochromeTerminal) {
+        return [_configuration->_colorMap fastColorForKey:kColorMapBackground];
+    }
     float alpha;
     if (iTermTextIsMonochrome()) {
         if (_backgroundImage) {
@@ -909,6 +914,9 @@ ambiguousIsDoubleWidth:(BOOL)ambiguousIsDoubleWidth
 }
 
 - (vector_float4)colorForHorizontalMargins {
+    if (_configuration->_colorMap.monochromeTerminal) {
+        return [self processedDefaultBackgroundColor];
+    }
     if (!_configuration->_marginColorEnabled) {
         return [self processedDefaultBackgroundColor];
     }
@@ -1439,7 +1447,8 @@ int iTermGetMetalBackgroundColors(iTermMetalPerFrameState *self,
                                          id<iTermColorMapReading> colorMap,
                                          iTermExternalAttributeIndex * _Nullable eaIndex,
                                          iTermBidiDisplayInfo * _Nullable bidiInfo,
-                                         iTermLineAttribute lineAttribute) {
+                                         iTermLineAttribute lineAttribute,
+                                         BOOL reverseVideo) {
     iTermBackgroundColorKey lastBackgroundKey;
     vector_float4 lastUnprocessedBackgroundColor = simd_make_float4(0, 0, 0, 0);
     int rles = 0;
@@ -1481,6 +1490,7 @@ int iTermGetMetalBackgroundColors(iTermMetalPerFrameState *self,
 
         // Background colors
         iTermBackgroundColorKey backgroundKey = {
+            .monochromeLightText = colorMap.monochromeTerminal && [colorMap monochromeLightTextForCharacter:line[logicalX] externalAttribute:eaIndex[logicalX] reverseVideo:reverseVideo],
             .bgColor = line[logicalX].backgroundColor,
             .bgGreen = line[logicalX].bgGreen,
             .bgBlue = line[logicalX].bgBlue,
@@ -1513,7 +1523,8 @@ int iTermGetMetalBackgroundColors(iTermMetalPerFrameState *self,
             backgroundKey.bgColorMode == lastBackgroundKey.bgColorMode &&
             backgroundKey.selected == lastBackgroundKey.selected &&
             backgroundKey.isMatch == lastBackgroundKey.isMatch &&
-            backgroundKey.image == lastBackgroundKey.image) {
+            backgroundKey.image == lastBackgroundKey.image &&
+            backgroundKey.monochromeLightText == lastBackgroundKey.monochromeLightText) {
             // Extend RLE
             const int previousRLE = rles - 1;
             backgroundColor = backgroundRLE[previousRLE].color;
@@ -1635,7 +1646,7 @@ static BOOL iTermMetalSetUnderline(iTermMetalPerFrameState *self,
         attributes[visualX].underlineStyle |= iTermMetalGlyphAttributesUnderlineStrikethroughFlag;
     }
     if (ea) {
-        attributes[visualX].hasUnderlineColor = ea.hasUnderlineColor;
+        attributes[visualX].hasUnderlineColor = ea.hasUnderlineColor && !self->_configuration->_colorMap.monochromeTerminal;
         if (attributes[visualX].hasUnderlineColor) {
             // Resolve any light/dark variant against the current background
             // before converting to a concrete RGB.
@@ -2036,7 +2047,8 @@ static int iTermEmitGlyphsAndSetAttributes(iTermMetalPerFrameState *self,
                                              _configuration->_colorMap,
                                              eaIndex,
                                              bidiInfo,
-                                             rowLineAttribute);
+                                             rowLineAttribute,
+                                             _configuration->_renderInputs.reverseVideo);
     *rleCount = rles;
 
     CTVector(CGFloat) positions;
@@ -2252,6 +2264,14 @@ static int iTermEmitGlyphsAndSetAttributes(iTermMetalPerFrameState *self,
 
 - (vector_float4)unprocessedColorForBackgroundColorKey:(iTermBackgroundColorKey *)colorKey
                                              isDefault:(BOOL *)isDefault {
+    if (_configuration->_colorMap.monochromeTerminal) {
+        *isDefault = !colorKey->selected && !colorKey->isMatch &&
+            colorKey->monochromeLightText == (_configuration->_colorMap.monochromeTerminal == 2);
+        NSColor *color = [_configuration->_colorMap monochromeColorForForeground:NO
+                                                                      highlighted:colorKey->selected || colorKey->isMatch ||
+                    (colorKey->monochromeLightText != (_configuration->_colorMap.monochromeTerminal == 2))];
+        return VectorForColor(color, _configuration->_colorSpace);
+    }
     vector_float4 color = { 0, 0, 0, 0 };
     CGFloat alpha = _configuration->_renderInputs.transparencyAlpha;
     *isDefault = NO;
@@ -2344,6 +2364,11 @@ static int iTermEmitGlyphsAndSetAttributes(iTermMetalPerFrameState *self,
                              colorMode:(ColorMode)theMode
                                   bold:(BOOL)isBold
                           isBackground:(BOOL)isBackground {
+    if (_configuration->_colorMap.monochromeTerminal) {
+        return [_configuration->_colorMap keyForColor:theIndex green:green blue:blue colorMode:theMode
+                                               bold:isBold isBackground:isBackground
+                                 useCustomBoldColor:NO brightenBold:NO];
+    }
     BOOL isBackgroundForDefault = isBackground;
     switch (theMode) {
         case ColorModeAlternate:
@@ -2678,6 +2703,11 @@ static int iTermEmitGlyphsAndSetAttributes(iTermMetalPerFrameState *self,
                                 caches:(iTermMetalPerFrameStateCaches *)caches {
     vector_float4 rawColor = { 0, 0, 0, 0 };
     iTermColorMap *colorMap = _configuration->_colorMap;
+    if (colorMap.monochromeTerminal) {
+        const BOOL light = [colorMap monochromeLightTextForCharacter:*c externalAttribute:ea reverseVideo:_configuration->_renderInputs.reverseVideo];
+        NSColor *color = [colorMap monochromeColorForForeground:YES highlighted:selected || findMatch || (light != (colorMap.monochromeTerminal == 2))];
+        return VectorForColor(color, _configuration->_colorSpace);
+    }
     const BOOL needsProcessing = (colorMap.minimumContrast > 0.001 ||
                                   colorMap.dimmingAmount > 0.001 ||
                                   colorMap.mutingAmount > 0.001 ||
@@ -2902,6 +2932,7 @@ static int iTermEmitGlyphsAndSetAttributes(iTermMetalPerFrameState *self,
 - (NSColor *)unprocessedColorForBackgroundRun:(const iTermBackgroundColorRun *)run
                                enableBlending:(BOOL)enableBlending {
     iTermBackgroundColorKey backgroundKey = {
+        .monochromeLightText = [_configuration->_colorMap monochromeLightTextForCharacter:run->monochromeCharacter externalAttribute:nil reverseVideo:_configuration->_renderInputs.reverseVideo],
         .bgColor = run->bgColor,
         .bgGreen = run->bgGreen,
         .bgBlue = run->bgBlue,

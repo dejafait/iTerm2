@@ -56,6 +56,7 @@ extern const int kColorMapAnsiBrightModifier;
 extern const int kColorMap24bitBase;
 
 @class iTermColorMap;
+@class iTermExternalAttribute;
 @protocol iTermColorMapReading;
 @class VT100SavedColorsSlot;
 
@@ -87,6 +88,11 @@ extern const int kColorMap24bitBase;
 @property(nonatomic, readonly) NSInteger generation;
 @property(nonatomic, readonly) CGFloat faintTextAlpha;
 @property(nonatomic, readonly) BOOL harmonize;
+@property(nonatomic, readonly) NSInteger monochromeTerminal;
+- (NSColor *)monochromeColorForForeground:(BOOL)foreground highlighted:(BOOL)highlighted;
+- (BOOL)monochromeLightTextForCharacter:(screen_char_t)character
+                    externalAttribute:(iTermExternalAttribute *)attribute
+                         reverseVideo:(BOOL)reverseVideo;
 
 - (NSColor *)colorForKey:(iTermColorMapKey)theKey;
 - (vector_float4)fastColorForKey:(iTermColorMapKey)theKey;
@@ -165,6 +171,7 @@ extern const int kColorMap24bitBase;
 @property(nonatomic, readonly) id<iTermColorMapReading> sanitizingAdapter;
 @property(nonatomic, assign) CGFloat faintTextAlpha;
 @property(nonatomic, assign) BOOL harmonize;
+@property(nonatomic, assign) NSInteger monochromeTerminal;
 
 + (iTermColorMapKey)keyFor8bitRed:(int)red
                             green:(int)green
