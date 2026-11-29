@@ -4,35 +4,15 @@ This is an independent fork of [the official iTerm2 project](https://github.com/
 
 The goal is to add practical accessibility and usability improvements, particularly for **portrait displays** and **monochrome monitors**. This fork is experimental and is not an official iTerm2 release.
 
-## Available now: multi-row bottom tabs
+## Features
 
-There is currently **one custom native feature**: a bottom tab bar that wraps onto multiple rows. It makes large collections of tabs easier to read when horizontal space is limited.
+- [Multi-row bottom tabs](docs/fork-features/multirow-tab-bar.md)
 
-- Rows occupy their own space below the terminal instead of covering its contents.
-- Choose automatic sizing based on minimum tab width, or a fixed number of tabs per row, such as six.
-- The bar is limited to 40% of the window height; additional tabs remain accessible through the overflow menu.
-- The feature is disabled by default.
+## Feature branches and pull requests
 
-![Native tabs wrapping into three rows](docs/screenshots/multirow-three-rows.png)
+Each feature has its own branch and an open pull request **inside this fork**. These PRs form a stack: each targets the preceding feature, starting from the stable upstream baseline on `main`. `release` points to the complete stack and is the default branch. This index and its linked pages are cumulative on each branch.
 
-Native renderer fixture with sample titles; no personal terminal contents.
-
-### Enable it
-
-1. Open **Settings → Appearance → General** and set **Tab bar location** to **Bottom**.
-2. Open **Settings → Advanced**. In the search field inside the Advanced panel, search for **Wrap bottom tabs** and enable **Wrap bottom tabs onto multiple rows**.
-3. Search for **Number of tabs per row**:
-   - **0** selects automatic sizing (the default).
-   - **1–100** sets a fixed count; **6** gives six tabs per row.
-4. In automatic mode, adjust **Minimum width of tabs in a wrapping bottom tab bar** if desired (default: 160 points). Fixed columns override this minimum.
-
-The implementation and current testing notes are available in [the draft pull request within this fork](https://github.com/dejafait/iTerm2/pull/1). It is not an upstream submission. Broader manual testing, including dragging, tab groups and fullscreen, is still needed.
-
-## What comes next
-
-More accessibility improvements are planned, with particular attention to portrait layouts and readable, high-contrast interfaces on monochrome displays.
-
-**A dedicated monochrome mode is not implemented yet.** Future ideas are not included in the current feature list.
+An official upstream pull request is optional and is opened only when explicitly requested by the fork owner. It never replaces the internal feature PR.
 
 ## Trying this fork
 
@@ -43,10 +23,6 @@ For the original project's build instructions and general documentation, see:
 - [Official iTerm2 README](https://github.com/gnachman/iTerm2/blob/master/README.md)
 - [Official documentation](https://iterm2.com/documentation.html)
 - [Official downloads](https://iterm2.com/downloads.html) — these contain the official application, without this fork's additions.
-
-## Project structure
-
-`main` preserves the official baseline. Each feature PR targets the preceding feature branch and stays open for public review. `release` contains all features at the top of the stack and is the default branch. There is no personal integration branch.
 
 ## Credits and license
 
