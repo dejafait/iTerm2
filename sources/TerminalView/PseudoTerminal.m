@@ -3312,6 +3312,11 @@ typedef NS_ENUM(NSInteger, iTermCloseSubject) {
     }
     assert(subtitle != nil);
 
+    NSString *forkVersion = [[NSBundle mainBundle] objectForInfoDictionaryKey:@"iTermForkVersion"];
+    if ([forkVersion isKindOfClass:[NSString class]] && forkVersion.length > 0) {
+        title = title.length > 0 ? [NSString stringWithFormat:@"%@ | %@", title, forkVersion] : forkVersion;
+    }
+
     NSString *titleExWindowNumber = title;
 
     if ([iTermPreferences boolForKey:kPreferenceKeyShowWindowNumber]) {
