@@ -11,6 +11,7 @@ The goal is to add practical accessibility and usability improvements, particula
 - [Synchronized bars on opposite sides](docs/fork-features/top-and-bottom-tab-bars.md)
 - [Portrait-friendly Settings](docs/fork-features/portrait-settings.md)
 - [Live monochrome terminal rendering](docs/fork-features/monochrome-terminal.md)
+- [Fork version in the window title](docs/fork-features/fork-version-title.md)
 
 ## Feature branches and pull requests
 
