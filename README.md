@@ -21,7 +21,7 @@ An official upstream pull request is optional and is opened only when explicitly
 
 ## Trying this fork
 
-This fork currently targets development builds. No packaged public release or Homebrew tap is provided yet.
+Download packaged release candidates and their SHA-256 files from the [Fork releases page](https://github.com/dejafait/iTerm2/releases). The release notes identify retrospective rebuilds of earlier snapshots.
 
 For the original project's build instructions and general documentation, see:
 
