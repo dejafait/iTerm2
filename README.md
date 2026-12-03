@@ -11,6 +11,7 @@ The goal is to add practical accessibility and usability improvements, particula
 - [Synchronized bars on opposite sides](docs/fork-features/top-and-bottom-tab-bars.md)
 - [Portrait-friendly Settings](docs/fork-features/portrait-settings.md)
 - [Live monochrome terminal rendering](docs/fork-features/monochrome-terminal.md)
+- [Fork version in the window title](docs/fork-features/fork-version-title.md)
 
 ## Feature branches and pull requests
 
@@ -20,7 +21,7 @@ An official upstream pull request is optional and is opened only when explicitly
 
 ## Trying this fork
 
-This fork currently targets development builds. No packaged public release or Homebrew tap is provided yet.
+Download packaged release candidates and their SHA-256 files from the [Fork releases page](https://github.com/dejafait/iTerm2/releases). The release notes identify retrospective rebuilds of earlier snapshots.
 
 For the original project's build instructions and general documentation, see:
 
