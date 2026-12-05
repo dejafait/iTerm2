@@ -37,6 +37,8 @@ class TabStatusController: NSObject {
     /// for a transition will act on.
     private static let defaultProgressEndDelay: TimeInterval = 3.0
 
+    @objc let forkTraceID = UUID().uuidString
+
     private let progressEndDelay: TimeInterval
 
     private let sessionID: () -> String

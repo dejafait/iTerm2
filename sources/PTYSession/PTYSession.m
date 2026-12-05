@@ -1,6 +1,7 @@
 #import "PTYSession+ARC.h"
 #import "PTYSession+Private.h"
 #import "PTYSession.h"
+#import <os/log.h>
 
 #import "CVector.h"
 #import "CaptureTrigger.h"
@@ -28187,7 +28188,30 @@ static NSString *IT2AuthorizationAnnouncementIdentifier(NSString *guid) {
     [_delegate sessionTabStatusDidChange:self];
 }
 
+- (void)forkTraceStatusSource:(NSString *)source state:(NSString *)state {
+    static os_log_t log;
+    static NSSet<NSString *> *states;
+    static dispatch_once_t onceToken;
+    dispatch_once(&onceToken, ^{
+        log = os_log_create("org.iterm2.fork", "TerminalStatus");
+        states = [[NSSet alloc] initWithArray:@[ @"idle", @"working", @"waiting", @"blocked",
+                                       @"done", @"error", @"failed", @"clear", @"startup" ]];
+    });
+    const BOOL preview = [NSBundle.mainBundle.bundleIdentifier hasSuffix:@".fork.preview"];
+    if (!preview && ![NSUserDefaults.standardUserDefaults boolForKey:@"ForkTerminalStatusTrace"]) {
+        return;
+    }
+    NSString *const normalized = state.lowercaseString ?: @"";
+    NSString *const safeState = [states containsObject:normalized] ? normalized : @"other";
+    os_log(log, "session=%{public}@ source=%{public}@ state=%{public}@",
+           self.tabStatusController.forkTraceID, source, safeState);
+}
+
 - (void)screenSetTabStatus:(VT100TabStatusUpdate *)status {
+    if (status.forkStatusTraceSource && status.statusPresence != VT100TabStatusUpdateFieldNotSet) {
+        [self forkTraceStatusSource:status.forkStatusTraceSource
+                              state:status.status ?: @"clear"];
+    }
     DLog(@"%@ screenSetTabStatus: %@", self, status.description);
     // Only an update that changes what the session is showing replaces a
     // status the records put up. cc-status parks counts and turn flags with
@@ -28302,6 +28326,9 @@ static NSString *IT2AuthorizationAnnouncementIdentifier(NSString *guid) {
 
 - (void)screenReportProgramStatusReports:(NSArray<iTermProgramStatusReport *> *)reports {
     DLog(@"%@ screenReportProgramStatusReports: %@ reports, the last being %@", self, @(reports.count), reports.lastObject);
+    for (iTermProgramStatusReport *report in reports) {
+        [self forkTraceStatusSource:@"osc7501" state:report.forkTraceState];
+    }
     [self.programStatusController handleReports:reports];
 }
 

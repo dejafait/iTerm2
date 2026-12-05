@@ -33,6 +33,7 @@ final class ProgramStatusReport: NSObject {
     }
 
     let state: State
+    @objc var forkTraceState: String { state.rawValue }
     /// Path segments of the record's id. Empty means the root record.
     let id: [String]
     let kind: Kind?
