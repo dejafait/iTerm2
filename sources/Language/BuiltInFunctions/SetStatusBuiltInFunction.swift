@@ -329,6 +329,7 @@ extension SetStatusBuiltInFunction: iTermBuiltInFunctionProtocol {
             completion(statusDictionary(for: session.tabStatus), nil)
             return
         }
+        update.forkStatusTraceSource = "script"
         session.screenSetTabStatus(update)
         completion(statusDictionary(for: session.tabStatus), nil)
     }

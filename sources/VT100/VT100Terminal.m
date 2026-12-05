@@ -4848,6 +4848,7 @@ static NSString *VT100TerminalCompactFloat(CGFloat value) {
 
     // Parse the payload into tokens split on unescaped semicolons.
     VT100TabStatusUpdate *status = [[VT100TabStatusUpdate alloc] init];
+    status.forkStatusTraceSource = @"osc21337";
     NSMutableString *currentToken = [NSMutableString string];
     NSMutableArray<NSString *> *tokens = [NSMutableArray array];
     BOOL escaped = NO;
