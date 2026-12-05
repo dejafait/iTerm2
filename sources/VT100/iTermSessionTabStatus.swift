@@ -18,6 +18,7 @@ enum VT100TabStatusExpirationReason: Int {
 // cleared (empty value), or set to a value.
 @objc(VT100TabStatusUpdate)
 class VT100TabStatusUpdate: NSObject {
+    @objc var forkStatusTraceSource: String?
     @objc static var clear: VT100TabStatusUpdate {
         let update = VT100TabStatusUpdate()
         update.indicatorPresence = .cleared

@@ -12,6 +12,7 @@ The goal is to add practical accessibility and usability improvements, particula
 - [Portrait-friendly Settings](docs/fork-features/portrait-settings.md)
 - [Live monochrome terminal rendering](docs/fork-features/monochrome-terminal.md)
 - [Fork version in the window title](docs/fork-features/fork-version-title.md)
+- [Terminal status diagnostics](docs/fork-features/terminal-status-trace.md)
 
 ## Feature branches and pull requests
 
