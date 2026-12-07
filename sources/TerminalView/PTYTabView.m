@@ -202,6 +202,10 @@ const NSUInteger kAllModifiers = (NSEventModifierFlagControl |
 }
 
 - (void)selectTabViewItem:(NSTabViewItem *)tabViewItem {
+    PTYTab *tab = tabViewItem.identifier;
+    if (tab.explicitlyHidden) {
+        return;
+    }
     if (_switcherActive && !_removingTabViewItem) {
         // Chosen some other way, such as by clicking the tab bar. That wins over the switcher.
         DLog(@"Tab selected while the tab switcher is open; closing it");
@@ -223,33 +227,50 @@ const NSUInteger kAllModifiers = (NSEventModifierFlagControl |
     [self selectTabViewItemWithIdentifier:[sender representedObject]];
 }
 
-- (void)previousTab:(id)sender {
-    NSTabViewItem *tabViewItem = [self selectedTabViewItem];
-    [self selectPreviousTabViewItem:sender];
-    if (tabViewItem == [self selectedTabViewItem]) {
-        [self selectTabViewItemAtIndex:[self numberOfTabViewItems] - 1];
+- (void)selectTabWithOffset:(NSInteger)offset {
+    NSArray<NSTabViewItem *> *items = self.tabViewItems;
+    const NSInteger count = items.count;
+    const NSInteger selected = [items indexOfObjectIdenticalTo:self.selectedTabViewItem];
+    if (selected == NSNotFound) {
+        return;
+    }
+    for (NSInteger step = 1; step < count; step++) {
+        NSTabViewItem *candidate = items[(selected + offset * step + count) % count];
+        PTYTab *tab = candidate.identifier;
+        if (!tab.explicitlyHidden) {
+            [self selectTabViewItem:candidate];
+            return;
+        }
     }
 }
 
+- (void)previousTab:(id)sender {
+    [self selectTabWithOffset:-1];
+}
+
 - (void)nextTab:(id)sender {
-    NSTabViewItem *tabViewItem = [self selectedTabViewItem];
-    [self selectNextTabViewItem:sender];
-    if (tabViewItem == [self selectedTabViewItem]) {
-        [self selectTabViewItemAtIndex:0];
-    }
+    [self selectTabWithOffset:1];
+}
+
+- (NSArray<NSTabViewItem *> *)visibleItemsInMRUOrder {
+    return [_tabViewItemsInMRUOrder filteredArrayUsingPredicate:
+        [NSPredicate predicateWithBlock:^BOOL(NSTabViewItem *item, NSDictionary *bindings) {
+            PTYTab *tab = item.identifier;
+            return !tab.explicitlyHidden;
+        }]];
 }
 
 - (NSUInteger)MRUIndexAfter:(NSUInteger)theIndex forwards:(BOOL)forwards {
     if (forwards) {
         theIndex++;
-        if (theIndex >= [_tabViewItemsInMRUOrder count]) {
+        if (theIndex >= [self.visibleItemsInMRUOrder count]) {
             theIndex = 0;
         }
     } else {
         NSInteger temp = theIndex;
         temp--;
         if (temp < 0) {
-            temp = [_tabViewItemsInMRUOrder count] - 1;
+            temp = [self.visibleItemsInMRUOrder count] - 1;
         }
         theIndex = temp;
     }
@@ -257,15 +278,15 @@ const NSUInteger kAllModifiers = (NSEventModifierFlagControl |
 }
 
 - (void)cycleForwards:(BOOL)forwards {
-    if ([_tabViewItemsInMRUOrder count] == 0) {
+    if ([self.visibleItemsInMRUOrder count] == 0) {
         return;
     }
     NSTabViewItem* tabViewItem = [self selectedTabViewItem];
-    NSUInteger theIndex = [_tabViewItemsInMRUOrder indexOfObject:tabViewItem];
+    NSUInteger theIndex = [self.visibleItemsInMRUOrder indexOfObject:tabViewItem];
     if (theIndex == NSNotFound) {
         theIndex = 0;
     }
-    NSTabViewItem* next = _tabViewItemsInMRUOrder[[self MRUIndexAfter:theIndex forwards:forwards]];
+    NSTabViewItem* next = self.visibleItemsInMRUOrder[[self MRUIndexAfter:theIndex forwards:forwards]];
     // The MRU order won't be changed by cycling until you let up the modifier key in
     // cycleFlagsChanged:.
     [self selectTabViewItem:next];
@@ -278,7 +299,7 @@ const NSUInteger kAllModifiers = (NSEventModifierFlagControl |
         _isCyclingWithModifierPressed = (_cycleModifierFlags != 0);
         if (_isCyclingWithModifierPressed &&
             // With one tab there is nothing to switch to.
-            _tabViewItemsInMRUOrder.count > 1 &&
+            self.visibleItemsInMRUOrder.count > 1 &&
             self.window != nil &&
             [iTermPreferences boolForKey:kPreferenceKeyShowTabSwitcherWhenCyclingTabs]) {
             [self beginSwitcher];
@@ -312,7 +333,7 @@ const NSUInteger kAllModifiers = (NSEventModifierFlagControl |
 - (NSArray<iTermTabSwitcherItem *> *)switcherItems {
     NSTabViewItem *selected = self.selectedTabViewItem;
     NSMutableArray<iTermTabSwitcherItem *> *items = [NSMutableArray array];
-    for (NSTabViewItem *tabViewItem in _tabViewItemsInMRUOrder) {
+    for (NSTabViewItem *tabViewItem in self.visibleItemsInMRUOrder) {
         NSDate *lastSeen = (tabViewItem == selected) ? nil : [_lastSelectedDates objectForKey:tabViewItem];
         [items addObject:[[iTermTabSwitcherItem alloc] initWithTabViewItem:tabViewItem lastSeen:lastSeen]];
     }
@@ -320,10 +341,10 @@ const NSUInteger kAllModifiers = (NSEventModifierFlagControl |
 }
 
 - (void)beginSwitcher {
-    NSUInteger index = [_tabViewItemsInMRUOrder indexOfObject:[self selectedTabViewItem]];
+    NSUInteger index = [self.visibleItemsInMRUOrder indexOfObject:[self selectedTabViewItem]];
     _switcherIndex = (index == NSNotFound) ? 0 : index;
     _switcherActive = YES;
-    DLog(@"Begin tab switcher with %@ tabs, modifiers=%@", @(_tabViewItemsInMRUOrder.count), @(_cycleModifierFlags));
+    DLog(@"Begin tab switcher with %@ tabs, modifiers=%@", @(self.visibleItemsInMRUOrder.count), @(_cycleModifierFlags));
     if (!_switcher) {
         _switcher = [[iTermTabSwitcher alloc] init];
     }
@@ -369,7 +390,7 @@ const NSUInteger kAllModifiers = (NSEventModifierFlagControl |
 }
 
 - (void)setSwitcherIndex:(NSInteger)index {
-    if (!_switcherActive || index < 0 || index >= (NSInteger)_tabViewItemsInMRUOrder.count) {
+    if (!_switcherActive || index < 0 || index >= (NSInteger)self.visibleItemsInMRUOrder.count) {
         return;
     }
     _switcherIndex = index;
@@ -400,11 +421,11 @@ const NSUInteger kAllModifiers = (NSEventModifierFlagControl |
 }
 
 - (void)commitSwitcherSelection {
-    if (!_switcherActive || _switcherIndex >= _tabViewItemsInMRUOrder.count) {
+    if (!_switcherActive || _switcherIndex >= self.visibleItemsInMRUOrder.count) {
         [self cancelSwitcher];
         return;
     }
-    [self endSwitcherSelecting:_tabViewItemsInMRUOrder[_switcherIndex]];
+    [self endSwitcherSelecting:self.visibleItemsInMRUOrder[_switcherIndex]];
 }
 
 // The one way out of the switcher. Selects `tabViewItem` afterwards if it is not nil.
@@ -438,30 +459,30 @@ const NSUInteger kAllModifiers = (NSEventModifierFlagControl |
     }
 }
 
-// Call after _tabViewItemsInMRUOrder changes while the switcher is open. Keeps `highlighted`
+// Call after the tab list changes while the switcher is open. Keeps `highlighted`
 // highlighted if it is still there, or else the row now in its place.
 - (void)reloadSwitcherKeepingHighlighted:(NSTabViewItem *)highlighted {
     if (!_switcherActive) {
         return;
     }
-    if (_tabViewItemsInMRUOrder.count < 2) {
+    if (self.visibleItemsInMRUOrder.count < 2) {
         // Nothing left to switch to, such as after closing tabs from the switcher.
         [self cancelSwitcher];
         return;
     }
-    const NSUInteger index = [_tabViewItemsInMRUOrder indexOfObject:highlighted];
-    _switcherIndex = (index == NSNotFound) ? MIN(_switcherIndex, _tabViewItemsInMRUOrder.count - 1) : index;
-    DLog(@"Reload tab switcher with %@ tabs", @(_tabViewItemsInMRUOrder.count));
+    const NSUInteger index = [self.visibleItemsInMRUOrder indexOfObject:highlighted];
+    _switcherIndex = (index == NSNotFound) ? MIN(_switcherIndex, self.visibleItemsInMRUOrder.count - 1) : index;
+    DLog(@"Reload tab switcher with %@ tabs", @(self.visibleItemsInMRUOrder.count));
     _switcher.avoidedScreenFrame = [self tabBarScreenFrame];
     [_switcher updateWithItems:[self switcherItems] selectedIndex:_switcherIndex];
     [self updatePreviewedTabInTabBar];
 }
 
 - (NSTabViewItem *)switcherHighlightedItem {
-    if (!_switcherActive || _switcherIndex >= _tabViewItemsInMRUOrder.count) {
+    if (!_switcherActive || _switcherIndex >= self.visibleItemsInMRUOrder.count) {
         return nil;
     }
-    return _tabViewItemsInMRUOrder[_switcherIndex];
+    return self.visibleItemsInMRUOrder[_switcherIndex];
 }
 
 // Closes the highlighted tab the way its close button would. If no confirmation is needed, the

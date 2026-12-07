@@ -3019,7 +3019,7 @@ static iTermKeyEventReplayer *gReplayer;
         PTYTab *aTab = [aTabViewItem identifier];
         NSMenuItem *aMenuItem;
 
-        if ([aTab activeSession]) {
+        if (!aTab.explicitlyHidden && [aTab activeSession]) {
             aMenuItem  = [[NSMenuItem alloc] initWithTitle:[[[aTab activeSession] name] removingHTMLFromTabTitleIfNeeded]
                                                     action:@selector(selectSessionAtIndexAction:)
                                              keyEquivalent:@""];
