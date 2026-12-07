@@ -9686,6 +9686,10 @@ typedef struct {
 }
 
 - (BOOL)sessionShouldAutoClose:(PTYSession *)session {
+    if (self.explicitlyHidden) {
+        // Keep the pane and its recoverable output until the user restores the tab.
+        return NO;
+    }
     // Closing a pane in the middle of a divider drag, or of a float's move or resize, pulls the
     // view out from under the drag. Close it when the drag ends instead.
     if (_numberOfSplitViewDragsInProgress == 0 && ![self anyFloatingPaneIsBeingDragged]) {
