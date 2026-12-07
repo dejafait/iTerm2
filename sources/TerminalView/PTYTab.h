@@ -125,6 +125,7 @@ typedef NS_ENUM(NSInteger, iTermHiddenFloatingPanesActivity) {
 // group; the invariant "the active tab is never in a collapsed group" is
 // enforced by PseudoTerminal. Meaningful only when tabGroupID is non-nil.
 @property (nonatomic) BOOL tabGroupCollapsed;
+@property (nonatomic) BOOL explicitlyHidden;
 // When this tab's group (tabGroupID) is a sub-group, the definition of its
 // parent group. Nesting is one level deep: a parent never has a parent. Like
 // the fields above, the parent's definition rides every tab of every one of its
