@@ -2427,6 +2427,21 @@ DQ
                                     <action selector="removeTabFromGroupAction:" target="-1" id="tgR-02-act"/>
                                 </connections>
                             </menuItem>
+                            <menuItem isSeparatorItem="YES" id="hdT-00-sep"/>
+                            <menuItem title="Hide Tab" keyEquivalent="h" identifier="Hide Tab" id="hdT-00-men">
+                                <modifierMask key="keyEquivalentModifierMask" control="YES" option="YES" command="YES"/>
+                                <accessibility identifier="Hide Tab"/>
+                                <connections>
+                                    <action selector="hideTabAction:" target="-1" id="hdT-00-act"/>
+                                </connections>
+                            </menuItem>
+                            <menuItem title="Restore All Hidden Tabs" keyEquivalent="r" identifier="Restore All Hidden Tabs" id="hdT-01-men">
+                                <modifierMask key="keyEquivalentModifierMask" control="YES" option="YES" command="YES"/>
+                                <accessibility identifier="Restore All Hidden Tabs"/>
+                                <connections>
+                                    <action selector="restoreAllHiddenTabs:" target="-1" id="hdT-01-act"/>
+                                </connections>
+                            </menuItem>
                         </items>
                     </menu>
                 </menuItem>

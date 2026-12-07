@@ -14,6 +14,7 @@ The goal is to add practical accessibility and usability improvements, particula
 - [Fork version in the window title](docs/fork-features/fork-version-title.md)
 - [Terminal status diagnostics](docs/fork-features/terminal-status-trace.md)
 - [Execution permit crash fix](docs/fork-features/execution-permit-crash-fix.md)
+- [Persistent hidden tabs](docs/fork-features/persistent-hidden-tabs.md)
 
 ## Feature branches and pull requests
 
