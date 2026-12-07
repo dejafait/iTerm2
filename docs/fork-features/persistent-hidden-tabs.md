@@ -16,7 +16,9 @@ data. When restoration is enabled, hidden tabs remain hidden after reopening,
 and their explicit titles and pane layout use the same restoration path as
 visible tabs. A macOS reboot ends local processes. The recovered terminal
 content depends on what the session restoration saved and the configured
-scrollback limits.
+scrollback limits. A hidden pane that exits remains in its tab for inspection
+and manual restart. An immediate exit reported while restoring a session
+also keeps the recovered pane open.
 
 Native Tab Groups still work independently. Restoring a set-aside tab clears
 its explicit hidden flag. A collapsed group continues to control the visibility
