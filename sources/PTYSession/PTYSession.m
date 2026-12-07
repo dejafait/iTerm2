@@ -508,6 +508,7 @@ typedef NS_ENUM(NSUInteger, PTYSessionTurdType) {
     // the arrangement, and whether the session reattached to a still-running process.
     NSArray<NSString *> *_restoreSavedForegroundJobAncestors;
     BOOL _restoreAttachedToServer;
+    BOOL _restoredDuringStartup;
 
     // A view that wraps the textview. It is the scrollview's document. This exists to provide a
     // top margin above the textview.
@@ -2719,6 +2720,7 @@ ITERM_WEAKLY_REFERENCEABLE
         // foreground-job ancestry: for a reattach it walks the live process; otherwise every saved
         // job is gone.
         aSession->_restoreAttachedToServer = attachedToServer;
+        aSession->_restoredDuringStartup = [[iTermController sharedInstance] startingUp];
 
         if (runCommand) {
             // This path is NOT taken when attaching to a running server.
@@ -5261,7 +5263,12 @@ webViewConfiguration:(WKWebViewConfiguration *)webViewConfiguration
         [self forceTmuxDetach];
     }
     [self appendBrokenPipeMessage:message];
-    switch (self.endAction) {
+    // During startup, a stale server can attach successfully and then report
+    // that its job already exited. Keep the recovered pane and its output.
+    const BOOL endedDuringRestore = (_restoreAttachedToServer || _restoredDuringStartup) &&
+        [[NSDate date] timeIntervalSinceDate:_creationDate] < [iTermAdvancedSettingsModel shortLivedSessionDuration];
+    const iTermSessionEndAction endAction = endedDuringRestore ? iTermSessionEndActionDefault : self.endAction;
+    switch (endAction) {
         case iTermSessionEndActionClose:
             if ([_delegate sessionShouldAutoClose:self]) {
                 [_delegate closeSession:self];
