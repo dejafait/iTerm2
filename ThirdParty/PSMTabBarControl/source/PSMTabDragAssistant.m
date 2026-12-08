@@ -2253,7 +2253,7 @@ static os_log_t PSMTabDragLog(void) {
                  proposedTarget ? NSStringFromClass([proposedTarget class]) : @"nil",
                  (int)proposedTarget.isPlaceholder, (int)proposedTarget.isCollapsedGroupJoinSlot,
                  proposedTarget.joinsTabGroupIdentifier ?: @"-");
-        } else if (mouseLoc.x < [[control style] leftMarginForTabBarControl]) {
+        } else if (!control.wrapsTabs && mouseLoc.x < [[control style] leftMarginForTabBarControl]) {
             proposedTarget = [cells objectAtIndex:0];
         } else {
             overCell = [control cellForPoint:mouseLoc cellFrame:&overCellRect];
@@ -2261,7 +2261,7 @@ static os_log_t PSMTabDragLog(void) {
                 const NSInteger overIndex = [cells indexOfObject:overCell];
                 if ([overCell isPlaceholder]) {
                     // mouse among cells - placeholder
-                    proposedTarget = [self slotInGapAroundPlaceholder:overCell
+                    proposedTarget = control.wrapsTabs ? overCell : [self slotInGapAroundPlaceholder:overCell
                                                               inCells:cells
                                                               atMouse:mouseLoc
                                                            horizontal:([control orientation] == PSMTabBarHorizontalOrientation)];
@@ -2459,8 +2459,21 @@ static os_log_t PSMTabDragLog(void) {
     // slot carves a visible gap instead. Placeholder widths use the previous
     // tick's frames (one tick of lag, converges). Horizontal non-scrollable
     // bars only: a scrollable bar scrolls instead of squeezing.
+    const BOOL wrapped = control.wrapsTabs && control.orientation == PSMTabBarHorizontalOrientation;
+    const NSUInteger wrappedColumns = wrapped ? [control wrappingColumnCountForWidth:NSWidth(control.bounds)] : 0;
+    const NSPoint wrappedOrigin = NSMakePoint(position, control.insets.top);
+    CGFloat wrappedWidth = fullExtent;
+    NSUInteger wrappedIndex = 0;
+    if (wrappedColumns) {
+        for (PSMTabBarCell *cell in cells) {
+            if (!cell.isPlaceholder && !cell.isTabGroupChip && !cell.isCollapsedHidden && cell.dragBaseWidth > 0) {
+                wrappedWidth = cell.dragBaseWidth;
+                break;
+            }
+        }
+    }
     CGFloat squeeze = 1.0;
-    if ([control orientation] == PSMTabBarHorizontalOrientation &&
+    if (!wrapped && [control orientation] == PSMTabBarHorizontalOrientation &&
         ![control tabBarIsScrollable]) {
         CGFloat phTotal = 0, baseTotal = 0, fixedTotal = 0, spacingTotal = 0;
         for (PSMTabBarCell *c in cells) {
@@ -2570,7 +2583,7 @@ static os_log_t PSMTabDragLog(void) {
                 } else {
                     newRect.size.height = [[_sineCurveWidths objectAtIndex:[cell currentStep]] intValue];
                 }
-            } else if (![cell isTabGroupChip] && cell.dragBaseWidth > 0 &&
+            } else if (!wrapped && ![cell isTabGroupChip] && cell.dragBaseWidth > 0 &&
                        [control orientation] == PSMTabBarHorizontalOrientation &&
                        ![control tabBarIsScrollable]) {
                 // Real tab mid-drag: width derives from the snapshotted base
@@ -2581,7 +2594,16 @@ static os_log_t PSMTabDragLog(void) {
             break;
         }
 
-        if ([control orientation] == PSMTabBarHorizontalOrientation) {
+        if (wrappedColumns) {
+            const NSUInteger column = wrappedIndex % wrappedColumns;
+            const NSUInteger row = wrappedIndex / wrappedColumns;
+            newRect.origin.x = wrappedOrigin.x + column * (wrappedWidth + intercellSpacing);
+            newRect.origin.y = wrappedOrigin.y + row * control.height;
+            const BOOL occupiesSlot = cell.isPlaceholder ? cell == self.targetCell : !cell.isCollapsedHidden;
+            newRect.size.width = occupiesSlot ? wrappedWidth : 0;
+            newRect.size.height = occupiesSlot ? MAX(0, control.height - control.insets.top - control.insets.bottom) : 0;
+            wrappedIndex += occupiesSlot;
+        } else if ([control orientation] == PSMTabBarHorizontalOrientation) {
             newRect.origin.x = position;
             position += newRect.size.width;
             if (![cell isPlaceholder]) {
@@ -3437,6 +3459,9 @@ holdsOwnSlotOfTabGroup:(NSString *)gid {
     }
     const BOOL horizontal = ([control orientation] == PSMTabBarHorizontalOrientation);
     const CGFloat along = horizontal ? point.x : point.y;
+    const BOOL wrapped = horizontal && control.wrapsTabs;
+    const CGFloat row = wrapped ? floor((point.y - control.insets.top) / control.height) : 0;
+    PSMTabBarCell *lastOnRow = nil;
     for (NSInteger i = 0; i < (NSInteger)cells.count; i++) {
         PSMTabBarCell *cell = cells[i];
         if ([cell isInOverflowMenu]) {
@@ -3445,13 +3470,26 @@ holdsOwnSlotOfTabGroup:(NSString *)gid {
         if ([cell isPlaceholder] || [cell isTabGroupChip]) {
             continue;
         }
+        if (wrapped) {
+            if (cell.isCollapsedHidden) {
+                continue;
+            }
+            const CGFloat cellRow = floor((NSMinY(cell.frame) - control.insets.top) / control.height);
+            if (cellRow < row) {
+                continue;
+            }
+            if (cellRow > row) {
+                break;
+            }
+            lastOnRow = [self nonChipNeighborInCells:cells atIndex:i direction:1];
+        }
         const CGFloat start = horizontal ? cell.frame.origin.x : cell.frame.origin.y;
         if (start >= along) {
             PSMTabBarCell *slot = [self nonChipNeighborInCells:cells atIndex:i direction:-1];
             return slot ?: cell;
         }
     }
-    return [control lastVisibleTab];
+    return lastOnRow ?: [control lastVisibleTab];
 }
 
 - (void)distributePlaceholdersInTabBar:(PSMTabBarControl *)control
