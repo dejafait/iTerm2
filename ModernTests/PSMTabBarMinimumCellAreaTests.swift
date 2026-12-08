@@ -26,6 +26,27 @@ private final class ActiveWindowScreenshotStyle: PSMTahoeLightHighContrastTabSty
 #endif
 
 final class PSMTabBarMinimumCellAreaTests: XCTestCase {
+    private final class TitleDecoration: NSObject {
+        let graphic = NSImage(size: NSSize(width: 8, height: 8))
+
+        @objc func psmTabGraphic() -> NSImage { graphic }
+        @objc func psmTabStatusSubtitleColor() -> NSColor { .red }
+    }
+
+    func testTahoeTitleUsesOptionalSelectorsWithoutProtocolConformance() throws {
+        #if compiler(>=6.2)
+        guard #available(macOS 26, *) else { throw XCTSkip("Tahoe style requires macOS 26") }
+        let decoration = TitleDecoration()
+        let cell = try XCTUnwrap(PSMTabBarCell(controlView: control))
+        cell.representedObject = NSTabViewItem(identifier: decoration)
+        cell.stringValue = "Session"
+        let style = PSMTahoeTabStyle()
+        XCTAssertTrue(style.cachedTitleInputs(forTabCell: cell).graphic === decoration.graphic)
+        cell.representedObject = NSTabViewItem(identifier: NSObject())
+        XCTAssertNil(style.cachedTitleInputs(forTabCell: cell).graphic)
+        #endif
+    }
+
     func testFixedWrappingColumnsStayFixedWhenWindowWidthChanges() {
         control.wrapsTabs = true
         control.wrappingMinimumCellWidth = 160

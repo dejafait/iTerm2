@@ -109,6 +109,10 @@
 @property(nonatomic, readonly) PSMProgressIndicator *indicator;
 @property(nonatomic, readonly) PSMCachedTitle *cachedTitle;
 @property(nonatomic, readonly) PSMCachedTitle *cachedSubtitle;
+- (NSImage *)tabTitleGraphic;
+- (NSColor *)tabStatusSubtitleColor;
+- (id<PSMPUAFontProvider>)titleFontProviderForTabBar:(PSMTabBarControl *)tabBar
+    NS_SWIFT_NAME(titleFontProvider(forTabBar:));
 @property(nonatomic, readonly) NSSize stringSize;
 @property(nonatomic, readonly) float width;
 @property(nonatomic, readonly) float minimumWidthOfCell;

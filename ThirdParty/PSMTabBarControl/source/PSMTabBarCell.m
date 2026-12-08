@@ -298,6 +298,31 @@ static NSRect PSMConvertAccessibilityFrameToScreen(NSView *view, NSRect frame) {
 
 #pragma mark - Accessors
 
+// Draw-time title lookup needs the optional methods, not a runtime protocol cast.
+- (id)tabTitleIdentifier {
+    NSTabViewItem *item = self.representedObject;
+    return [item isKindOfClass:[NSTabViewItem class]] ? item.identifier : nil;
+}
+
+- (NSImage *)tabTitleGraphic {
+    id<PSMTabBarControlRepresentedObjectIdentifierProtocol> identifier = [self tabTitleIdentifier];
+    return [identifier respondsToSelector:@selector(psmTabGraphic)] ? [identifier psmTabGraphic] : nil;
+}
+
+- (NSColor *)tabStatusSubtitleColor {
+    id<PSMTabBarControlRepresentedObjectIdentifierProtocol> identifier = [self tabTitleIdentifier];
+    return [identifier respondsToSelector:@selector(psmTabStatusSubtitleColor)] ? [identifier psmTabStatusSubtitleColor] : nil;
+}
+
+- (id<PSMPUAFontProvider>)titleFontProviderForTabBar:(PSMTabBarControl *)tabBar {
+    id<PSMTabBarControlDelegate> delegate = tabBar.delegate;
+    if (![delegate respondsToSelector:@selector(tabView:valueOfOption:)]) {
+        return nil;
+    }
+    id provider = [delegate tabView:tabBar valueOfOption:PSMTabBarControlOptionPUAFontProvider];
+    return [provider respondsToSelector:@selector(fontForPUACodePoint:)] ? provider : nil;
+}
+
 - (PSMCachedTitle *)cachedTitle {
     if (!_titleCache) {
         _titleCache = [[NSMutableArray alloc] init];

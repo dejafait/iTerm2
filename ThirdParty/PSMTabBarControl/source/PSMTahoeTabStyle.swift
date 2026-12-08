@@ -485,15 +485,13 @@ class PSMTahoeTabStyle: NSObject, PSMTabStyle {
         let puaFontProvider: PSMPUAFontProvider?
         if let tabBar {
             parseHTML = tabBar.delegate?.tabView?(tabBar, valueOfOption: PSMTabBarControlOptionKey.htmlTabTitles) as? NSNumber ?? NSNumber(value: false)
-            puaFontProvider = tabBar.delegate?.tabView?(tabBar, valueOfOption: PSMTabBarControlOptionKey.puaFontProvider) as? PSMPUAFontProvider
+            puaFontProvider = cell.titleFontProvider(forTabBar: tabBar)
         } else {
             parseHTML = NSNumber(value: false)
             puaFontProvider = nil
         }
 
-        let tabViewItem = cell.representedObject as? NSTabViewItem
-        let tab = tabViewItem?.identifier as? PSMTabBarControlRepresentedObjectIdentifierProtocol
-        let graphic = tab?.psmTabGraphic?()
+        let graphic = cell.tabTitleGraphic()
 
         return PSMCachedTitleInputs(
             title: cell.stringValue,
@@ -516,7 +514,7 @@ class PSMTahoeTabStyle: NSObject, PSMTabStyle {
         let puaFontProvider: PSMPUAFontProvider?
         if let tabBar {
             parseHTML = tabBar.delegate?.tabView?(tabBar, valueOfOption: PSMTabBarControlOptionKey.htmlTabTitles) as? NSNumber ?? NSNumber(value: false)
-            puaFontProvider = tabBar.delegate?.tabView?(tabBar, valueOfOption: PSMTabBarControlOptionKey.puaFontProvider) as? PSMPUAFontProvider
+            puaFontProvider = cell.titleFontProvider(forTabBar: tabBar)
         } else {
             parseHTML = NSNumber(value: false)
             puaFontProvider = nil
@@ -524,8 +522,7 @@ class PSMTahoeTabStyle: NSObject, PSMTabStyle {
         let color = textColor(for: cell)
 
         var subtitleColor: NSColor
-        if let tab = (cell.representedObject as? NSTabViewItem)?.identifier as? PSMTabBarControlRepresentedObjectIdentifierProtocol,
-           let statusColor = tab.psmTabStatusSubtitleColor?() {
+        if let statusColor = cell.tabStatusSubtitleColor() {
             subtitleColor = statusColor
         } else {
             subtitleColor = color.withAlphaComponent(color.alphaComponent * 0.7)
