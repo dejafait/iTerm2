@@ -528,20 +528,20 @@ static void iTermInstallCrashOnExceptionHook(void) {
     const int mask = NSEventModifierFlagShift | NSEventModifierFlagControl | NSEventModifierFlagOption | NSEventModifierFlagCommand;
     if (([event it_modifierFlags] & mask) == [iTermPreferences maskForModifierTag:[iTermPreferences intForKey:kPreferenceKeySwitchTabModifier]]) {
         int digit = [self digitKeyForEvent:event];
-        if (digit == 9 && [tabView numberOfTabViewItems] > 0) {
-            // Command (or selected modifier)+9: Switch to last tab if there are fewer than 9.
-            RLog(@"Switching to last tab");
-            [tabView selectTabViewItemAtIndex:[tabView numberOfTabViewItems]-1];
-            return YES;
-        }
-        if (digit >= 1 && digit <= [tabView numberOfTabViewItems]) {
-            // Command (or selected modifier)+number: Switch to tab by number.
-            RLog(@"Switching tabs");
-            [tabView selectTabViewItemAtIndex:digit-1];
-            return YES;
-        }
         if (digit >= 1 && digit <= 9) {
-            // Ignore Modifier+Number if there's no matching tab. Issue 6624.
+            NSArray<NSTabViewItem *> *visibleItems = [tabView.tabViewItems filteredArrayUsingPredicate:
+                [NSPredicate predicateWithBlock:^BOOL(NSTabViewItem *item, NSDictionary *bindings) {
+                    PTYTab *tab = item.identifier;
+                    return !tab.explicitlyHidden;
+                }]];
+            if (digit == 9 && visibleItems.count > 0) {
+                RLog(@"Switching to last visible tab");
+                [tabView selectTabViewItem:visibleItems.lastObject];
+            } else if ((NSUInteger)digit <= visibleItems.count) {
+                RLog(@"Switching tabs");
+                [tabView selectTabViewItem:visibleItems[digit - 1]];
+            }
+            // Consume numeric shortcuts even when no visible tab matches. Issue 6624.
             return YES;
         }
     }

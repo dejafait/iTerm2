@@ -101,6 +101,7 @@ static NSString* TAB_ARRANGEMENT_PINNED = @"Pinned";
 static NSString* TAB_ARRANGEMENT_GROUP_ID = @"Tab Group ID";
 static NSString* TAB_ARRANGEMENT_GROUP_NAME = @"Tab Group Name";
 static NSString* TAB_ARRANGEMENT_GROUP_COLOR = @"Tab Group Color";
+static NSString* TAB_ARRANGEMENT_EXPLICITLY_HIDDEN = @"Explicitly Hidden";
 static NSString* TAB_ARRANGEMENT_GROUP_COLLAPSED = @"Tab Group Collapsed";
 static NSString* TAB_ARRANGEMENT_GROUP_PARENT_ID = @"Tab Group Parent ID";
 static NSString* TAB_ARRANGEMENT_GROUP_PARENT_NAME = @"Tab Group Parent Name";
@@ -4603,6 +4604,7 @@ static void SetAgainstGrainDim(BOOL isVertical, NSSize *dest, CGFloat value) {
         theTab.tabGroupColor = [groupColorDict colorValue];
     }
     theTab.tabGroupCollapsed = [arrangement[TAB_ARRANGEMENT_GROUP_COLLAPSED] boolValue];
+    theTab.explicitlyHidden = [arrangement[TAB_ARRANGEMENT_EXPLICITLY_HIDDEN] boolValue];
     // A parent is meaningful only for a grouped tab.
     if (theTab.tabGroupID) {
         theTab.tabGroupParentID = [arrangement[TAB_ARRANGEMENT_GROUP_PARENT_ID] nilIfNull];
@@ -4966,6 +4968,9 @@ NSString *const PTYTabArrangementOptionsPendingJumps = @"PTYTabArrangementOption
                    options:(NSDictionary *)options {
     DLog(@"Encode tab %@", self);
     encoder[TAB_ARRANGEMENT_PINNED] = @(self.isPinned);
+    if (self.explicitlyHidden) {
+        encoder[TAB_ARRANGEMENT_EXPLICITLY_HIDDEN] = @YES;
+    }
     if (self.tabGroupID) {
         encoder[TAB_ARRANGEMENT_GROUP_ID] = self.tabGroupID;
         if (self.tabGroupName) {
@@ -9681,6 +9686,10 @@ typedef struct {
 }
 
 - (BOOL)sessionShouldAutoClose:(PTYSession *)session {
+    if (self.explicitlyHidden) {
+        // Keep the pane and its recoverable output until the user restores the tab.
+        return NO;
+    }
     // Closing a pane in the middle of a divider drag, or of a float's move or resize, pulls the
     // view out from under the drag. Close it when the drag ends instead.
     if (_numberOfSplitViewDragsInProgress == 0 && ![self anyFloatingPaneIsBeingDragged]) {

@@ -1915,107 +1915,6 @@ DQ
                                 </connections>
                             </menuItem>
                             <menuItem isSeparatorItem="YES" id="yZw-O4-LQa"/>
-                            <menuItem title="Tab" id="Tel-UC-zi5">
-                                <modifierMask key="keyEquivalentModifierMask"/>
-                                <menu key="submenu" title="Tab" id="cX5-Da-13x">
-                                    <items>
-                                        <menuItem title="Edit Tab Title" identifier="Edit Tab Title" id="o4x-qQ-aC9">
-                                            <modifierMask key="keyEquivalentModifierMask"/>
-                                            <accessibility identifier="Edit Tab Title"/>
-                                            <connections>
-                                                <action selector="editTabTitle:" target="-1" id="tXR-UH-8S7"/>
-                                            </connections>
-                                        </menuItem>
-                                        <menuItem title="Select Tab" id="847">
-                                            <menu key="submenu" title="Select Tab" id="848">
-                                                <items>
-                                                    <menuItem title="Select Next Tab" keyEquivalent="]" identifier="Select Next Tab" id="845">
-                                                        <modifierMask key="keyEquivalentModifierMask" shift="YES" command="YES"/>
-                                                        <accessibility identifier="Select Next Tab"/>
-                                                        <connections>
-                                                            <action selector="nextTab:" target="-1" id="1188"/>
-                                                        </connections>
-                                                    </menuItem>
-                                                    <menuItem title="Select Previous Tab" keyEquivalent="[" identifier="Select Previous Tab" id="843">
-                                                        <modifierMask key="keyEquivalentModifierMask" shift="YES" command="YES"/>
-                                                        <accessibility identifier="Select Previous Tab"/>
-                                                        <connections>
-                                                            <action selector="previousTab:" target="-1" id="1187"/>
-                                                        </connections>
-                                                    </menuItem>
-                                                    <menuItem isSeparatorItem="YES" id="sTg-00-sep"/>
-                                                    <menuItem title="Select Next Tab Group" keyEquivalent="]" identifier="Select Next Tab Group" id="nTg-01-nxt">
-                                                        <modifierMask key="keyEquivalentModifierMask" shift="YES" control="YES" command="YES"/>
-                                                        <accessibility identifier="Select Next Tab Group"/>
-                                                        <connections>
-                                                            <action selector="nextTabGroup:" target="-1" id="nTg-02-act"/>
-                                                        </connections>
-                                                    </menuItem>
-                                                    <menuItem title="Select Previous Tab Group" keyEquivalent="[" identifier="Select Previous Tab Group" id="pTg-01-prv">
-                                                        <modifierMask key="keyEquivalentModifierMask" shift="YES" control="YES" command="YES"/>
-                                                        <accessibility identifier="Select Previous Tab Group"/>
-                                                        <connections>
-                                                            <action selector="previousTabGroup:" target="-1" id="pTg-02-act"/>
-                                                        </connections>
-                                                    </menuItem>
-                                                    <menuItem isSeparatorItem="YES" identifier="SelectTabSessionListSeparator" id="XR3-ga-Axh"/>
-                                                </items>
-                                            </menu>
-                                        </menuItem>
-                                        <menuItem title="Move Tab" id="1QV-xl-Oun">
-                                            <modifierMask key="keyEquivalentModifierMask"/>
-                                            <menu key="submenu" title="Move Tab" id="0pG-gd-cTc">
-                                                <items>
-                                                    <menuItem title="Move Tab to New Window" identifier="Move Tab to New Window" id="1406">
-                                                        <modifierMask key="keyEquivalentModifierMask"/>
-                                                        <accessibility identifier="Move Tab to New Window"/>
-                                                        <connections>
-                                                            <action selector="moveTabToNewWindow:" target="-1" id="Mk4-zW-mB4"/>
-                                                        </connections>
-                                                    </menuItem>
-                                                    <menuItem isSeparatorItem="YES" id="1Tc-Uv-0ga"/>
-                                                    <menuItem title="Move Tab Left" keyEquivalent="[" identifier="Move Tab Left" id="Tf4-UH-zAS">
-                                                        <modifierMask key="keyEquivalentModifierMask" shift="YES" option="YES" command="YES"/>
-                                                        <accessibility identifier="Move Tab Left"/>
-                                                        <connections>
-                                                            <action selector="moveTabLeft:" target="-1" id="pqB-NX-qSz"/>
-                                                        </connections>
-                                                    </menuItem>
-                                                    <menuItem title="Move Tab Right" keyEquivalent="]" identifier="Move Tab Right" id="1408">
-                                                        <modifierMask key="keyEquivalentModifierMask" shift="YES" option="YES" command="YES"/>
-                                                        <accessibility identifier="Move Tab Right"/>
-                                                        <connections>
-                                                            <action selector="moveTabRight:" target="-1" id="1411"/>
-                                                        </connections>
-                                                    </menuItem>
-                                                </items>
-                                            </menu>
-                                        </menuItem>
-                                        <menuItem isSeparatorItem="YES" id="tgA-00-sep"/>
-                                        <menuItem title="Add Tab to New Group…" identifier="Add Tab to New Group" id="tgA-01-new">
-                                            <modifierMask key="keyEquivalentModifierMask"/>
-                                            <accessibility identifier="Add Tab to New Group…"/>
-                                            <connections>
-                                                <action selector="addTabToNewGroupAction:" target="-1" id="tgA-02-act"/>
-                                            </connections>
-                                        </menuItem>
-                                        <menuItem title="Move Tab to New Sub-group…" identifier="Move Tab to New Sub-group" id="tgS-01-sub">
-                                            <modifierMask key="keyEquivalentModifierMask"/>
-                                            <accessibility identifier="Move Tab to New Sub-group…"/>
-                                            <connections>
-                                                <action selector="addTabToNewSubgroupAction:" target="-1" id="tgS-02-act"/>
-                                            </connections>
-                                        </menuItem>
-                                        <menuItem title="Remove Tab from Group" identifier="Remove Tab from Group" id="tgR-01-rem">
-                                            <modifierMask key="keyEquivalentModifierMask"/>
-                                            <accessibility identifier="Remove Tab from Group"/>
-                                            <connections>
-                                                <action selector="removeTabFromGroupAction:" target="-1" id="tgR-02-act"/>
-                                            </connections>
-                                        </menuItem>
-                                    </items>
-                                </menu>
-                            </menuItem>
                             <menuItem title="Split Pane" id="wXP-h9-8lp" userLabel="Split Pane">
                                 <modifierMask key="keyEquivalentModifierMask"/>
                                 <menu key="submenu" title="Split Pane" id="Oek-Pf-HGt">
@@ -2425,6 +2324,122 @@ DQ
                                 <accessibility identifier="Bring All To Front"/>
                                 <connections>
                                     <action selector="arrangeInFront:" target="-1" id="DIN-7V-f31"/>
+                                </connections>
+                            </menuItem>
+                        </items>
+                    </menu>
+                </menuItem>
+                <menuItem title="Tab" id="Tel-UC-zi5">
+                    <modifierMask key="keyEquivalentModifierMask"/>
+                    <menu key="submenu" title="Tab" id="cX5-Da-13x">
+                        <items>
+                            <menuItem title="Edit Tab Title" identifier="Edit Tab Title" id="o4x-qQ-aC9">
+                                <modifierMask key="keyEquivalentModifierMask"/>
+                                <accessibility identifier="Edit Tab Title"/>
+                                <connections>
+                                    <action selector="editTabTitle:" target="-1" id="tXR-UH-8S7"/>
+                                </connections>
+                            </menuItem>
+                            <menuItem title="Select Tab" id="847">
+                                <menu key="submenu" title="Select Tab" id="848">
+                                    <items>
+                                        <menuItem title="Select Next Tab" keyEquivalent="]" identifier="Select Next Tab" id="845">
+                                            <modifierMask key="keyEquivalentModifierMask" shift="YES" command="YES"/>
+                                            <accessibility identifier="Select Next Tab"/>
+                                            <connections>
+                                                <action selector="nextTab:" target="-1" id="1188"/>
+                                            </connections>
+                                        </menuItem>
+                                        <menuItem title="Select Previous Tab" keyEquivalent="[" identifier="Select Previous Tab" id="843">
+                                            <modifierMask key="keyEquivalentModifierMask" shift="YES" command="YES"/>
+                                            <accessibility identifier="Select Previous Tab"/>
+                                            <connections>
+                                                <action selector="previousTab:" target="-1" id="1187"/>
+                                            </connections>
+                                        </menuItem>
+                                        <menuItem isSeparatorItem="YES" id="sTg-00-sep"/>
+                                        <menuItem title="Select Next Tab Group" keyEquivalent="]" identifier="Select Next Tab Group" id="nTg-01-nxt">
+                                            <modifierMask key="keyEquivalentModifierMask" shift="YES" control="YES" command="YES"/>
+                                            <accessibility identifier="Select Next Tab Group"/>
+                                            <connections>
+                                                <action selector="nextTabGroup:" target="-1" id="nTg-02-act"/>
+                                            </connections>
+                                        </menuItem>
+                                        <menuItem title="Select Previous Tab Group" keyEquivalent="[" identifier="Select Previous Tab Group" id="pTg-01-prv">
+                                            <modifierMask key="keyEquivalentModifierMask" shift="YES" control="YES" command="YES"/>
+                                            <accessibility identifier="Select Previous Tab Group"/>
+                                            <connections>
+                                                <action selector="previousTabGroup:" target="-1" id="pTg-02-act"/>
+                                            </connections>
+                                        </menuItem>
+                                        <menuItem isSeparatorItem="YES" identifier="SelectTabSessionListSeparator" id="XR3-ga-Axh"/>
+                                    </items>
+                                </menu>
+                            </menuItem>
+                            <menuItem title="Move Tab" id="1QV-xl-Oun">
+                                <modifierMask key="keyEquivalentModifierMask"/>
+                                <menu key="submenu" title="Move Tab" id="0pG-gd-cTc">
+                                    <items>
+                                        <menuItem title="Move Tab to New Window" identifier="Move Tab to New Window" id="1406">
+                                            <modifierMask key="keyEquivalentModifierMask"/>
+                                            <accessibility identifier="Move Tab to New Window"/>
+                                            <connections>
+                                                <action selector="moveTabToNewWindow:" target="-1" id="Mk4-zW-mB4"/>
+                                            </connections>
+                                        </menuItem>
+                                        <menuItem isSeparatorItem="YES" id="1Tc-Uv-0ga"/>
+                                        <menuItem title="Move Tab Left" keyEquivalent="[" identifier="Move Tab Left" id="Tf4-UH-zAS">
+                                            <modifierMask key="keyEquivalentModifierMask" shift="YES" option="YES" command="YES"/>
+                                            <accessibility identifier="Move Tab Left"/>
+                                            <connections>
+                                                <action selector="moveTabLeft:" target="-1" id="pqB-NX-qSz"/>
+                                            </connections>
+                                        </menuItem>
+                                        <menuItem title="Move Tab Right" keyEquivalent="]" identifier="Move Tab Right" id="1408">
+                                            <modifierMask key="keyEquivalentModifierMask" shift="YES" option="YES" command="YES"/>
+                                            <accessibility identifier="Move Tab Right"/>
+                                            <connections>
+                                                <action selector="moveTabRight:" target="-1" id="1411"/>
+                                            </connections>
+                                        </menuItem>
+                                    </items>
+                                </menu>
+                            </menuItem>
+                            <menuItem isSeparatorItem="YES" id="tgA-00-sep"/>
+                            <menuItem title="Add Tab to New Group…" identifier="Add Tab to New Group" id="tgA-01-new">
+                                <modifierMask key="keyEquivalentModifierMask"/>
+                                <accessibility identifier="Add Tab to New Group…"/>
+                                <connections>
+                                    <action selector="addTabToNewGroupAction:" target="-1" id="tgA-02-act"/>
+                                </connections>
+                            </menuItem>
+                            <menuItem title="Move Tab to New Sub-group…" identifier="Move Tab to New Sub-group" id="tgS-01-sub">
+                                <modifierMask key="keyEquivalentModifierMask"/>
+                                <accessibility identifier="Move Tab to New Sub-group…"/>
+                                <connections>
+                                    <action selector="addTabToNewSubgroupAction:" target="-1" id="tgS-02-act"/>
+                                </connections>
+                            </menuItem>
+                            <menuItem title="Remove Tab from Group" identifier="Remove Tab from Group" id="tgR-01-rem">
+                                <modifierMask key="keyEquivalentModifierMask"/>
+                                <accessibility identifier="Remove Tab from Group"/>
+                                <connections>
+                                    <action selector="removeTabFromGroupAction:" target="-1" id="tgR-02-act"/>
+                                </connections>
+                            </menuItem>
+                            <menuItem isSeparatorItem="YES" id="hdT-00-sep"/>
+                            <menuItem title="Hide Tab" keyEquivalent="h" identifier="Hide Tab" id="hdT-00-men">
+                                <modifierMask key="keyEquivalentModifierMask" control="YES" option="YES" command="YES"/>
+                                <accessibility identifier="Hide Tab"/>
+                                <connections>
+                                    <action selector="hideTabAction:" target="-1" id="hdT-00-act"/>
+                                </connections>
+                            </menuItem>
+                            <menuItem title="Restore All Hidden Tabs" keyEquivalent="r" identifier="Restore All Hidden Tabs" id="hdT-01-men">
+                                <modifierMask key="keyEquivalentModifierMask" control="YES" option="YES" command="YES"/>
+                                <accessibility identifier="Restore All Hidden Tabs"/>
+                                <connections>
+                                    <action selector="restoreAllHiddenTabs:" target="-1" id="hdT-01-act"/>
                                 </connections>
                             </menuItem>
                         </items>
