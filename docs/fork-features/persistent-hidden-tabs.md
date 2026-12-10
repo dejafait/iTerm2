@@ -23,3 +23,7 @@ also keeps the recovered pane open.
 Native Tab Groups still work independently. Restoring a set-aside tab clears
 its explicit hidden flag. A collapsed group continues to control the visibility
 of its own members.
+
+Numbered tab shortcuts count only visible tabs in display order. Command–9
+selects the last visible tab. An unavailable number leaves the selection
+unchanged. Next/previous tab navigation continues to skip hidden tabs.
