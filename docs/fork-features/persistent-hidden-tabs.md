@@ -33,3 +33,11 @@ of its own members.
 Numbered tab shortcuts count only visible tabs in display order. Command–9
 selects the last visible tab. An unavailable number leaves the selection
 unchanged. Next/previous tab navigation continues to skip hidden tabs.
+
+Closing the active tab selects the nearest visible tab to its left, skipping
+explicitly hidden tabs and collapsed group members. If none is on the left,
+the nearest visible tab on the right is selected. If only hidden tabs would
+remain, a new visible tab is opened before the closing tab is removed. Hidden
+sessions keep running and remain hidden. If that replacement cannot open, the
+last visible tab is retained. Closing the final tab of a window with no hidden
+tabs keeps the normal window-close behavior.
