@@ -54,4 +54,6 @@
 - (void)cycleFlagsChanged:(NSUInteger)modifierFlags;
 - (void)cycleForwards:(BOOL)forwards;
 
+- (void)removeClosingTabViewItem:(NSTabViewItem *)item;
+
 @end

@@ -2750,7 +2750,34 @@ typedef NS_ENUM(NSInteger, iTermCloseSubject) {
 
 // Just like closeTab but skips the tmux code. Terminates sessions, removes the
 // tab, and closes the window if there are no tabs left.
+// NSTabView may select a remaining item itself when the current item is
+// removed. Create a visible replacement first if only hidden sessions remain.
+- (BOOL)deferClosingTabUntilVisibleReplacement:(PTYTab *)closing
+                                       perform:(void (^)(void))perform {
+    if (closing != self.currentTab || self.numberOfTabs <= 1) {
+        return NO;
+    }
+    for (PTYTab *tab in self.tabs) {
+        if (tab != closing && !tab.explicitlyHidden && !tab.tabGroupHidden) {
+            return NO;
+        }
+    }
+    [self openVisibleTabWithCompletion:^(PTYTab *replacement) {
+        if (replacement && replacement != closing && !replacement.explicitlyHidden &&
+            !replacement.tabGroupHidden && [self.tabs containsObject:closing] &&
+            [self.tabs containsObject:replacement]) {
+            perform();
+        }
+    }];
+    return YES;
+}
+
 - (void)removeTab:(PTYTab *)aTab {
+    if ([self deferClosingTabUntilVisibleReplacement:aTab perform:^{
+        [self removeTab:aTab];
+    }]) {
+        return;
+    }
     RLog(@"Remove tab %@", aTab);
     if (![aTab isTmuxTab]) {
         // Exit synthetic sessions (filter, instant replay, screenshot mode)
@@ -2809,7 +2836,7 @@ typedef NS_ENUM(NSInteger, iTermCloseSubject) {
         NSTabViewItem *aTabViewItem;
         // now get rid of this tab
         aTabViewItem = [aTab tabViewItem];
-        [_contentView.tabView removeTabViewItem:aTabViewItem];
+        [_contentView.tabView removeClosingTabViewItem:aTabViewItem];
         PtyLog(@"closeSession - calling fitWindowToTabs");
         [self fitWindowToTabs];
     }
@@ -17454,11 +17481,16 @@ typedef NS_ENUM(NSUInteger, iTermBroadcastCommand) {
 }
 
 - (void)tabRemoveTab:(PTYTab *)tab {
+    if ([self deferClosingTabUntilVisibleReplacement:tab perform:^{
+        [self tabRemoveTab:tab];
+    }]) {
+        return;
+    }
     if ([_contentView.tabView numberOfTabViewItems] <= 1 && self.windowInitialized) {
         [[self window] close];
     } else {
         NSTabViewItem *tabViewItem = [tab tabViewItem];
-        [_contentView.tabView removeTabViewItem:tabViewItem];
+        [_contentView.tabView removeClosingTabViewItem:tabViewItem];
         PtyLog(@"tabRemoveTab - calling lazyFitWindowToTabs");
         // Use lazyFitWindowToTabs so that burying the pre-tmux session after a tmux -CC
         // attach does not shrink the window by a sub-cell amount. Falls back to

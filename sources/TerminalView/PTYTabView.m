@@ -143,7 +143,15 @@ const NSUInteger kAllModifiers = (NSEventModifierFlagControl |
     [super addTabViewItem:aTabViewItem];
 }
 
-- (void)removeTabViewItem:(NSTabViewItem *)tabViewItemToRemove {
+- (void)removeClosingTabViewItem:(NSTabViewItem *)item {
+    [self removeTabViewItem:item closingTab:YES];
+}
+
+- (void)removeTabViewItem:(NSTabViewItem *)item {
+    [self removeTabViewItem:item closingTab:NO];
+}
+
+- (void)removeTabViewItem:(NSTabViewItem *)tabViewItemToRemove closingTab:(BOOL)closingTab {
     // Let our delegate know.
     id<PSMTabViewDelegate> delegate = self.delegate;
     if ([delegate conformsToProtocol:@protocol(PSMTabViewDelegate)]) {
@@ -160,7 +168,28 @@ const NSUInteger kAllModifiers = (NSEventModifierFlagControl |
         NSArray<NSTabViewItem *> *items = self.tabViewItems;
         NSInteger index = [items indexOfObject:tabViewItemToRemove];
         if (index != NSNotFound) {
-            if (![iTermAdvancedSettingsModel moveLeftAfterClosingTab]) {
+            if (closingTab) {
+                NSTabViewItem *replacement = nil;
+                for (NSInteger i = index - 1; i >= 0; i--) {
+                    PTYTab *tab = items[i].identifier;
+                    if (!tab.explicitlyHidden && !tab.tabGroupHidden) {
+                        replacement = items[i];
+                        break;
+                    }
+                }
+                if (!replacement) {
+                    for (NSInteger i = index + 1; i < items.count; i++) {
+                        PTYTab *tab = items[i].identifier;
+                        if (!tab.explicitlyHidden && !tab.tabGroupHidden) {
+                            replacement = items[i];
+                            break;
+                        }
+                    }
+                }
+                if (replacement) {
+                    [self selectTabViewItem:replacement];
+                }
+            } else if (![iTermAdvancedSettingsModel moveLeftAfterClosingTab]) {
                 // Select the next tab to the right if possible
                 if (index + 1 < items.count) {
                     [self selectTabViewItem:items[index + 1]];
