@@ -302,6 +302,7 @@ typedef NS_ENUM(int, iTermShouldHaveTitleSeparator) {
 @end
 
 @implementation PseudoTerminal {
+    BOOL _openingVisibleTab;
 
     // Reentrancy guard for -enforceTabGroupContiguityInvariant (it reorders
     // tabs, which can funnel back through reorder plumbing).
@@ -3147,12 +3148,9 @@ typedef NS_ENUM(NSInteger, iTermCloseSubject) {
     // Step over the whole top-level group (sub-groups included).
     NSString *gid = tabs[sel].tabGroupTopLevelID;
     NSInteger target = (sel + offset + count) % count;
-    if (gid != nil) {
-        // Group members are kept contiguous, so stepping until we leave the
-        // group lands on the first tab outside it (wrapping if needed).
-        while (target != sel && [tabs[target].tabGroupTopLevelID isEqualToString:gid]) {
-            target = (target + offset + count) % count;
-        }
+    while (target != sel && (tabs[target].explicitlyHidden ||
+                            [tabs[target].tabGroupTopLevelID isEqualToString:gid])) {
+        target = (target + offset + count) % count;
     }
     [_contentView.tabView selectTabViewItem:tabs[target].tabViewItem];
 }
@@ -4569,6 +4567,7 @@ typedef NS_ENUM(NSInteger, iTermCloseSubject) {
         [_contentView.tabView selectTabViewItemAtIndex:tabIndex];
         _restoringWindow = savedRestoringWindow;
     }
+    [self ensureVisibleTabIsSelected];
     // Restored tabs carry per-member collapsed flags. Normalize each group to a
     // uniform state (and never collapsed while it holds the active tab) so a
     // hand-edited or older arrangement can't leave a group with some members
@@ -7712,6 +7711,12 @@ hidingToolbeltShouldResizeWindow:(BOOL)hidingToolbeltShouldResizeWindow
         [self hideAutoCommandHistory];
     }
     PTYTab *tab = [tabViewItem identifier];
+    if (tab.explicitlyHidden && !_restoringWindow) {
+        // AppKit may select a tab itself while its previous selection is removed.
+        dispatch_async(dispatch_get_main_queue(), ^{
+            [self ensureVisibleTabIsSelected];
+        });
+    }
     // Invariant: the active tab is never inside a collapsed group. Any path that
     // selects a collapsed member (cmd-number, next/prev, close-forwarding, the
     // scripting API) funnels through here, so expand its group synchronously
@@ -9249,6 +9254,111 @@ hidingToolbeltShouldResizeWindow:(BOOL)hidingToolbeltShouldResizeWindow
     }
 }
 
+- (void)refreshExplicitTabVisibility {
+    [self updateTabGroups];
+    [self relayoutTabGroupChipsSynchronously];
+    [self invalidateRestorableState];
+    [[NSNotificationCenter defaultCenter]
+        postNotificationName:@"iTermNumberOfSessionsDidChange" object:self];
+}
+
+- (PTYTab *)visibleTabBesideTab:(PTYTab *)tab {
+    NSArray<PTYTab *> *tabs = self.tabs;
+    NSUInteger index = [tabs indexOfObjectIdenticalTo:tab];
+    if (index == NSNotFound) {
+        return nil;
+    }
+    for (NSUInteger distance = 1; distance < tabs.count; distance++) {
+        if (index + distance < tabs.count && !tabs[index + distance].explicitlyHidden) {
+            return tabs[index + distance];
+        }
+        if (distance <= index && !tabs[index - distance].explicitlyHidden) {
+            return tabs[index - distance];
+        }
+    }
+    return nil;
+}
+
+- (void)hideTab:(PTYTab *)tab selectingTab:(PTYTab *)replacement {
+    if (!replacement || replacement == tab || replacement.explicitlyHidden ||
+        ![self.tabs containsObject:tab] || ![self.tabs containsObject:replacement]) {
+        return;
+    }
+    [_contentView.tabView selectTabViewItem:replacement.tabViewItem];
+    if (self.currentTab == replacement) {
+        tab.explicitlyHidden = YES;
+        [self refreshExplicitTabVisibility];
+        [[iTermRestorableStateController sharedInstance] saveRestorableState];
+    }
+}
+
+- (void)openVisibleTabWithCompletion:(void (^)(PTYTab *))completion {
+    if (_openingVisibleTab) {
+        return;
+    }
+    _openingVisibleTab = YES;
+    [iTermSessionLauncher launchBookmark:[[ProfileModel sharedInstance] defaultBookmark]
+                              inTerminal:self
+                      respectTabbingMode:NO
+                              completion:^(PTYSession *session) {
+        self->_openingVisibleTab = NO;
+        if (session && completion) {
+            completion([self tabForSession:session]);
+        }
+    }];
+}
+
+- (void)ensureVisibleTabIsSelected {
+    PTYTab *current = self.currentTab;
+    if (current && !current.explicitlyHidden) {
+        return;
+    }
+    for (PTYTab *tab in self.tabs) {
+        if (!tab.explicitlyHidden) {
+            [_contentView.tabView selectTabViewItem:tab.tabViewItem];
+            return;
+        }
+    }
+    if (self.numberOfTabs > 0) {
+        [self openVisibleTabWithCompletion:nil];
+    }
+}
+
+- (IBAction)hideTabAction:(id)sender {
+    PTYTab *tab = self.currentTab;
+    if (_layoutLocked || !tab || tab.explicitlyHidden) {
+        return;
+    }
+    PTYTab *replacement = [self visibleTabBesideTab:tab];
+    if (replacement) {
+        [self hideTab:tab selectingTab:replacement];
+        return;
+    }
+    [self openVisibleTabWithCompletion:^(PTYTab *replacement) {
+        [self hideTab:tab selectingTab:replacement];
+    }];
+}
+
+- (IBAction)restoreAllHiddenTabs:(id)sender {
+    BOOL needsSave = NO;
+    for (PseudoTerminal *terminal in [[iTermController sharedInstance] terminals]) {
+        BOOL changed = NO;
+        for (PTYTab *tab in terminal.tabs) {
+            if (tab.explicitlyHidden) {
+                tab.explicitlyHidden = NO;
+                changed = YES;
+            }
+        }
+        if (changed) {
+            [terminal refreshExplicitTabVisibility];
+            needsSave = YES;
+        }
+    }
+    if (needsSave) {
+        [[iTermRestorableStateController sharedInstance] saveRestorableState];
+    }
+}
+
 - (IBAction)editTabTitle:(id)sender {
     [self openEditTabTitleWindow];
 }
@@ -9408,8 +9518,7 @@ hidingToolbeltShouldResizeWindow:(BOOL)hidingToolbeltShouldResizeWindow
         NSString *parentID = aTab.nestedTabGroupParentID;
         [identifiers addObject:(aTab.tabGroupID ?: (id)[NSNull null])];
         [parentIdentifiers addObject:(parentID ?: (id)[NSNull null])];
-        // A tab is hidden when its group or its group's parent is collapsed.
-        [collapsedFlags addObject:@(aTab.tabGroupHidden)];
+        [collapsedFlags addObject:@(aTab.explicitlyHidden || aTab.tabGroupHidden)];
         [parentCollapsedFlags addObject:@(parentID != nil && aTab.tabGroupParentCollapsed)];
         [items addObject:item];
     }
@@ -15621,6 +15730,19 @@ typedef NS_ENUM(NSUInteger, iTermBroadcastCommand) {
 
 // Returns true if the given menu item is selectable.
 - (BOOL)validateMenuItem:(NSMenuItem *)item {
+    if (item.action == @selector(hideTabAction:)) {
+        return !_layoutLocked && self.currentTab && !self.currentTab.explicitlyHidden;
+    }
+    if (item.action == @selector(restoreAllHiddenTabs:)) {
+        for (PseudoTerminal *terminal in [[iTermController sharedInstance] terminals]) {
+            for (PTYTab *tab in terminal.tabs) {
+                if (tab.explicitlyHidden) {
+                    return YES;
+                }
+            }
+        }
+        return NO;
+    }
     if (_layoutLocked) {
         const SEL action = [item action];
         if (action == @selector(closeCurrentTab:) ||
