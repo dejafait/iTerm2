@@ -1,5 +1,11 @@
 # Persistent hidden tabs
 
+The Tab menu lists the titles of explicitly hidden tabs below Restore All Hidden
+Tabs, after a separator. These entries are disabled and have no action. The list
+refreshes whenever the menu opens, using terminal-window and tab order. Renamed,
+closed, hidden and restored tabs are reflected on the next opening. The separator
+and list are omitted when there are no explicitly hidden tabs.
+
 The **Tab** menu sits between **Window** and **Help**. Use **Hide Tab**
 (Control–Option–Command–H) to put the active tab aside and **Restore All Hidden
 Tabs** (Control–Option–Command–R) to show hidden tabs in all terminal windows.

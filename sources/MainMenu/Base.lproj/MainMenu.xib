@@ -2443,6 +2443,9 @@ DQ
                                 </connections>
                             </menuItem>
                         </items>
+                        <connections>
+                            <outlet property="delegate" destination="201" id="hdT-02-del"/>
+                        </connections>
                     </menu>
                 </menuItem>
                 <menuItem title="Help" id="103">

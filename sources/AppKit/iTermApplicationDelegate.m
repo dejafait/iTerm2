@@ -4615,7 +4615,55 @@ static iTermKeyEventReplayer *gReplayer;
 
 #pragma mark - NSMenuDelegate
 
+- (void)updateHiddenTabItemsInMenu:(NSMenu *)menu afterItem:(NSMenuItem *)restoreItem {
+    NSString *const hiddenTabListIdentifier = @"iTerm.HiddenTabListEntry";
+    for (NSMenuItem *item in menu.itemArray) {
+        if ([item.identifier isEqualToString:hiddenTabListIdentifier]) {
+            [menu removeItem:item];
+        }
+    }
+
+    // Follow Restore All Hidden Tabs' scope and traversal order. Group collapse
+    // alone does not set explicitlyHidden.
+    NSInteger index = [menu indexOfItem:restoreItem] + 1;
+    BOOL addedSeparator = NO;
+    for (PseudoTerminal *terminal in [[iTermController sharedInstance] terminals]) {
+        for (PTYTab *tab in terminal.tabs) {
+            if (!tab.explicitlyHidden) {
+                continue;
+            }
+            if (!addedSeparator) {
+                NSMenuItem *separator = [NSMenuItem separatorItem];
+                separator.identifier = hiddenTabListIdentifier;
+                [menu insertItem:separator atIndex:index++];
+                addedSeparator = YES;
+            }
+            NSString *title = tab.title;
+            if (!title.length) {
+                title = NSLocalizedStringWithDefaultValue(@"HiddenTabList.Untitled",
+                                                          nil,
+                                                          [NSBundle mainBundle],
+                                                          @"Untitled Tab",
+                                                          @"Title of a hidden tab with no title");
+            }
+            NSMenuItem *item = [[[NSMenuItem alloc] initWithTitle:title
+                                                          action:nil
+                                                   keyEquivalent:@""] autorelease];
+            item.identifier = hiddenTabListIdentifier;
+            item.enabled = NO;
+            [menu insertItem:item atIndex:index++];
+        }
+    }
+}
+
 - (void)menuNeedsUpdate:(NSMenu *)menu {
+    // Rebuild from the current model after hide, restore, close or rename.
+    for (NSMenuItem *item in menu.itemArray) {
+        if ([item.identifier isEqualToString:@"Restore All Hidden Tabs"]) {
+            [self updateHiddenTabItemsInMenu:menu afterItem:item];
+            return;
+        }
+    }
     if (menu == _triggers.submenu) {
         // Remove all tagged items. This includes the last separator and items for triggers.
         while (_triggers.submenu.itemArray.lastObject.tag != 0) {
